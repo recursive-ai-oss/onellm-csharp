@@ -16,9 +16,9 @@ aliases:
   gemini-lite: gemini-3.5-flash-lite
   gemini-flash-lite: gemini-3.5-flash-lite
   gemini-pro: gemini-3.1-pro-preview
-  gemini-smart: gemini-4-argon
-  gemini-4: gemini-4-argon
-  gemini-argon: gemini-4-argon
+  gemini-smart: gemini-4-carbon
+  gemini-4: gemini-4-carbon
+  gemini-argon: gemini-4-carbon
   gemini-embedding: gemini-embedding-2
 
 apiKeyEnvVar: GEMINI_API_KEY
@@ -36,6 +36,81 @@ capabilities:
   tokenCounting: true
 
 models:
+  - name: gemini-4-carbon
+    displayName: Gemini 4 Carbon
+    family: gemini-4-carbon
+    contextWindow: 1048576
+    maxOutputTokens: 65536
+    supportsCaching: true
+    supportsVision: true
+    supportsTools: true
+    supportsStructuredOutput: true
+    supportsAudioInput: true
+    supportsPdfInput: true
+    supportsVideoInput: true
+    # Sampling parameters are no longer supported and are ignored by the service from Gemini 3.6 Flash on (generate-content reference).
+    supportsTemperature: false
+    # The service rejects thinkingLevel MINIMAL on this model; thinking cannot be switched off.
+    thinking:
+      efforts: [low, medium, high]
+      defaultEffort: medium
+      acceptsBudget: false
+    serviceTiers:
+      flex:
+        pricingMultiplier: 0.5
+      priority:
+        pricingMultiplier: 1.8
+    pricing:
+      inputPerMillion: 4.00
+      outputPerMillion: 20.00
+      cacheReadPerMillion: 0.20
+      asOf: "2026-12-01"
+      source: https://ai.google.dev/gemini-api/docs/pricing
+      items:
+      - counter: toolCalls.google_search
+        price: 14
+        per: 1000
+        label: "Grounding with Google Search, per search query"
+      - counter: toolCalls.google_maps
+        price: 14
+        per: 1000
+        label: "Grounding with Google Maps, per query"
+      - counter: cacheStorageTokenHours
+        price: 0.5
+        per: 1000000
+        label: "explicit cache storage, per million tokens per hour"
+      multipliers:
+        batch: 0.5
+    properties:
+      longDecodeMaxOutputTokens: 1048576
+
+  - name: gemini-4-neon
+    displayName: Gemini 4 Neon
+    family: gemini-4-neon
+    contextWindow: 1048576
+    maxOutputTokens: 65536
+    supportsCaching: true
+    supportsVision: true
+    supportsTools: true
+    supportsStructuredOutput: true
+    supportsAudioInput: true
+    supportsPdfInput: true
+    supportsVideoInput: true
+    # Sampling parameters are ignored by the service on Gemini 4 models.
+    supportsTemperature: false
+    # The service rejects thinkingLevel MINIMAL on this model; thinking cannot be switched off.
+    thinking:
+      efforts: [low, medium, high, xhigh]
+      defaultEffort: high
+      acceptsBudget: false
+    pricing:
+      inputPerMillion: 3.00
+      outputPerMillion: 15.00
+      cacheReadPerMillion: 0.15
+      asOf: "2026-12-01"
+      source: https://ai.google.dev/gemini-api/docs/pricing
+
+  # Google redirects gemini-4-argon to gemini-4-carbon from 2026-12-15; kept for costing historical calls.
   - name: gemini-4-argon
     displayName: Gemini 4 Argon
     family: gemini-4-argon

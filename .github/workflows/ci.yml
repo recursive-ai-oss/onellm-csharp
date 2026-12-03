@@ -1,7 +1,7 @@
 name: ci
 
-# Quick check on Linux x64. The other platforms (Windows and macOS), the NativeAOT smoke apps and packing run on self-hosted test
-# machines and report as commit statuses (`matrix/*`).
+# Quick check on Linux x64, plus the whole platform check on Linux arm64 (no self-hosted arm64 machine exists). The other platforms
+# (Windows and macOS), the NativeAOT smoke apps and packing run on self-hosted test machines and report as commit statuses (`matrix/*`).
 on:
   push:
     branches: ['ci-check/**']
@@ -30,3 +30,40 @@ jobs:
         run: dotnet build OneLlm.slnx -c Release
       - name: Test
         run: dotnet test --solution OneLlm.slnx -c Release --no-build
+
+  build-linux-arm64:
+    # No self-hosted arm64 machine exists, so this platform stays on GitHub Actions.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Runtime identifier
+        shell: bash
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64) rid=win-x64 ;;
+            Linux-X64) rid=linux-x64 ;;
+            Linux-ARM64) rid=linux-arm64 ;;
+            macOS-ARM64) rid=osx-arm64 ;;
+            *) echo "unexpected runner $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          echo "RID=$rid" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Build output goes outside the checkout, as it does locally; the runner context is only available inside steps.
+      - name: Artifacts directory
+        shell: bash
+        run: echo "ONELLM_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build OneLlm.slnx -c Release
+      - name: Test
+        run: dotnet test --solution OneLlm.slnx -c Release --no-build
+      - name: Native AOT toolchain (Linux)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+      - name: Publish AOT smoke app (warnings are errors)
+        run: dotnet publish samples/AotSmoke -c Release -r ${{ env.RID }} -o ${{ runner.temp }}/smoke -warnaserror
+      - name: Run AOT smoke app
+        shell: bash
+        run: '"$RUNNER_TEMP/smoke/AotSmoke"'

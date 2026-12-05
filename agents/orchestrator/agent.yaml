@@ -1,5 +1,6 @@
 name: orchestrator
 description: Breaks a larger job into parts, hands each to a sub-agent (the example writers or any definition file), watches them and combines their results.
+cacheTtl: 1h
 model: claude-sonnet
 maxIterations: 60
 references:

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Records speech over the OpenAI Realtime API against the live service into scrubbed WebSocket fixtures, and measures how faithfully the
+       model reads varied inputs. The key comes from the environment, set by the calling script. Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>OneLlm.RecordRealtime</AssemblyName>
+    <RootNamespace>$(LibName).RecordRealtime</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System" />
+    <Using Include="System.Collections.Generic" />
+    <Using Include="System.IO" />
+    <Using Include="System.Linq" />
+    <Using Include="System.Threading" />
+    <Using Include="System.Threading.Tasks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneLlm/OneLlm.csproj" />
+    <ProjectReference Include="../../tests/OneLlm.Conformance/OneLlm.Conformance.csproj" />
+  </ItemGroup>
+
+</Project>

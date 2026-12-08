@@ -15,6 +15,17 @@ All notable changes to this project are documented in this file. The format foll
 - `ISecretStore`, `MemorySecretStore` and host-selected `SecretScope`; `ctx.secret` resolves only within that scope and redacts resolved values from JavaScript results, diagnostics and logs. Tool contexts can register secrets for log redaction.
 - `JsToolWatcher` reconciles host-selected tool folders, replaces changed tools and removes deleted entries, retaining last-good definitions on invalid edits. Uses the registry’s existing add/remove and version signal.
 
+## [1.0.2] - 2026-12-08
+
+### Added
+
+- OpenAI speech with `gpt-realtime-2.1-mini`, OpenAI's replacement for `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts`. That model is served only on the Realtime API, so `SynthesizeAsync` and `StreamSynthesisAsync` reach it over a WebSocket, chosen by the model's catalog entry; nothing changes for callers. Its formats are `wav` (the default; 24 kHz PCM), `pcm`, `pcmu` and `pcma`. mp3, opus, aac and flac are refused with an error that names the formats that work. Usage is reported, so the response carries a line-item cost. See [media](docs/media.md#speech).
+- `SpeechResponse.Transcript`, what the model reports having spoken, with a `transcript_mismatch` or `transcript_missing` warning when it differs from the input or is absent. `SpeechAudio.Completion` carries the usage, cost, transcript and warnings once a speech stream has been read to the end.
+
+### Deprecated
+
+- `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` shut down at OpenAI on 2027-01-06. They keep working through `/v1/audio/speech` until then, and each response carries a `model_deprecated` warning that names the replacement. They leave the catalog in the next minor release.
+
 ### Fixed
 
 - Changelog correction for 1.0.1: every spend limit picks up a new value, not only `Runtime.SpendCap`. `SpendCap` is read at each model call; `MaxCostPerCall` and `InstanceSpendCap` are read when each run starts, which for `Ask`, `Stream` and each `Chat` turn is each call. Decider runs also fire `OnMessage` and `OnStateChange`, not only `OnCost`.

@@ -49,6 +49,13 @@ public interface IImageStreamingProvider : IProvider
     IAsyncEnumerable<ImageStreamEvent> StreamImageAsync(ImageRequest request, CancellationToken cancellationToken = default);
 }
 
+/// <summary>What a speech stream reports once it has ended.</summary>
+/// <param name="Usage">What the call consumed, when the provider reported it.</param>
+/// <param name="Cost">What the call cost, priced from the catalog; null when the usage or a price is missing.</param>
+/// <param name="Transcript">What the model says it spoke, for providers that report it.</param>
+/// <param name="Warnings">Notices about the call, including those in <see cref="SpeechAudio.Warnings"/>.</param>
+public sealed record SpeechCompletion(Usage? Usage, Cost? Cost, string? Transcript, IReadOnlyList<ResponseWarning> Warnings);
+
 /// <summary>Speech audio that is read while the provider is still making it.</summary>
 public sealed class SpeechAudio : IAsyncDisposable
 {
@@ -77,8 +84,14 @@ public sealed class SpeechAudio : IAsyncDisposable
     /// </summary>
     public Cost? Cost { get; init; }
 
-    /// <summary>Notices about the call.</summary>
+    /// <summary>Notices known when the call started.</summary>
     public IReadOnlyList<ResponseWarning> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// What the call consumed, cost and warned about, for providers that tell the usage only when the audio has ended (speech over the Realtime API).
+    /// Null until <see cref="Audio"/> has been read to the end, and always null for providers whose answer is bare audio.
+    /// </summary>
+    public SpeechCompletion? Completion { get; internal set; }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

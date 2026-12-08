@@ -143,6 +143,34 @@ public sealed class ProviderHttpClient
         }
     }
 
+    /// <summary>
+    /// Runs an operation that is not an HTTP request (a WebSocket session, say) under the same retry rules as <see cref="SendAsync"/>: a transient
+    /// <see cref="ProviderException"/> is retried after the policy's delay, honouring a <c>Retry-After</c> the error carries. The operation decides what
+    /// is safe to repeat; it should throw only before it has returned anything to the caller.
+    /// </summary>
+    internal async Task<T> RunWithRetriesAsync<T>(Func<CancellationToken, Task<T>> attempt, CancellationToken cancellationToken)
+    {
+        for (int n = 0; ; n++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return await attempt(cancellationToken).ConfigureAwait(false);
+            }
+            catch (ProviderException failure) when (failure.IsTransient && n < _retry.MaxRetries)
+            {
+                TimeSpan? asked = (failure as RateLimitException)?.RetryAfter ?? (failure as OverloadedException)?.RetryAfter;
+                TimeSpan? delay = _retry.GetDelay(n, asked, _jitter());
+                if (delay is null)
+                {
+                    throw;
+                }
+
+                await Task.Delay(delay.Value, _time, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>Reads a response body into memory, failing if it is larger than a limit.</summary>
     /// <param name="response">The response.</param>
     /// <param name="maxBytes">The most bytes to accept.</param>

@@ -138,6 +138,11 @@ internal static class OpenAIMediaCases
             // 11 characters at $15 per million characters = 0.000165.
             Assert.Equal(0.000165m, r.Cost!.Total);
             Assert.Equal(11, r.Usage!.GetCounter("characters"));
+            // tts-1 is on the shutdown list, and the response says so.
+            ResponseWarning w = Assert.Single(r.Warnings);
+            Assert.Equal("model_deprecated", w.Code);
+            Assert.Contains("2027-01-06", w.Message, StringComparison.Ordinal);
+            Assert.Contains("gpt-realtime-2.1-mini", w.Message, StringComparison.Ordinal);
         }, new MReply(200, Bytes: Encoding.ASCII.GetBytes("MP3-BYTES"), ContentType: "audio/mpeg"));
 
         yield return new MCase("openai", "speech", "gpt-4o-mini-tts", Ref + "audio/subresources/speech/methods/create", async run =>
@@ -151,7 +156,7 @@ internal static class OpenAIMediaCases
             Assert.Equal("audio/wav", r.ContentType);
             // The endpoint reports no usage and this model is priced per token: no cost, and the warning says why.
             Assert.Null(r.Cost);
-            Assert.Equal("usage_missing", Assert.Single(r.Warnings).Code);
+            Assert.Equal(["model_deprecated", "usage_missing"], r.Warnings.Select(w => w.Code).Order(StringComparer.Ordinal).ToArray());
         }, new MReply(200, Bytes: Encoding.ASCII.GetBytes("WAV-BYTES"), ContentType: "audio/wav"));
 
         yield return new MCase("openai", "speech", "stream", Ref + "audio/subresources/speech/methods/create", async run =>

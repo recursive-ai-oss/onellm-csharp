@@ -377,6 +377,12 @@ public sealed record SpeechResponse
 
     /// <summary>Notices about the call.</summary>
     public IReadOnlyList<ResponseWarning> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// What the model reports having spoken, for models that say (speech over the Realtime API). Compare it with the input: a conversational model can
+    /// deviate, and a <c>transcript_mismatch</c> warning says when it did. Null when the provider reports none.
+    /// </summary>
+    public string? Transcript { get; init; }
 }
 
 /// <summary>Text to speech.</summary>

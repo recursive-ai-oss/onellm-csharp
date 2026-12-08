@@ -27,18 +27,29 @@ public sealed partial class OpenAIProvider : IImageProvider, IImageStreamingProv
         _media.StreamImageAsync(request, cancellationToken);
 
     /// <summary>
-    /// Turns text into speech with <c>/audio/speech</c>. The voice defaults to <c>alloy</c> and the format to the API's own default (mp3). The API reports no
-    /// usage: <c>tts-1</c> and <c>tts-1-hd</c> are priced per input character, so their cost is known; for a model priced per token the cost is null and a warning says why.
+    /// Turns text into speech. Models that <c>/audio/speech</c> serves (<c>tts-1</c>, <c>tts-1-hd</c>, <c>gpt-4o-mini-tts</c>, which OpenAI shuts down on
+    /// 2027-01-06) go there: the voice defaults to <c>alloy</c>, the format to the API's own default (mp3), the API reports no usage, so only the
+    /// per-character models have a cost, and the response carries a <c>model_deprecated</c> warning naming the shutdown date and the replacement.
+    /// <c>gpt-realtime-2.1-mini</c> and the other models whose catalog entry says <c>speechTransport: realtime</c> are not served there; they speak over
+    /// the Realtime API's WebSocket: the session is audio-only, the text is read as written, and the format is <c>wav</c> (the default; PCM at 24 kHz with
+    /// a header), <c>pcm</c>, <c>pcmu</c> or <c>pcma</c> (mp3, opus, aac and flac are refused). The usage the response reports is priced, a
+    /// <c>transcript_mismatch</c> warning says when the model's own transcript differs from the input, and the transcript is on the response.
     /// </summary>
-    /// <param name="request">The request. <see cref="SpeechRequest.Speakers"/> is not supported.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <param name="request">The request. <see cref="SpeechRequest.Speakers"/> is not supported. On the Realtime transport <see cref="SpeechRequest.Speed"/> must be from 0.25 to 1.5,
+    /// the voice one of the model's voices, and <see cref="SpeechRequest.ExtraParameters"/> are merged into the session.</param>
+    /// <param name="cancellationToken">Cancels the call; a Realtime connection is closed.</param>
     /// <returns>The audio.</returns>
     /// <exception cref="ArgumentException">The request is missing its model or text, or asks for several speakers.</exception>
+    /// <exception cref="Catalog.UnsupportedParameterException">A Realtime model was asked for a format, speed or voice it cannot produce, or on a deployment other than the direct API.</exception>
     /// <exception cref="ProviderException">The API failed.</exception>
     public Task<SpeechResponse> SynthesizeAsync(SpeechRequest request, CancellationToken cancellationToken = default) =>
         _media.SynthesizeAsync(request, cancellationToken);
 
-    /// <summary>Starts speech synthesis and returns the audio as it arrives, using the API's chunked audio body.</summary>
+    /// <summary>
+    /// Starts speech synthesis and returns the audio as it arrives: the API's chunked audio body for <c>/audio/speech</c> models, or the audio deltas of a Realtime
+    /// response (see <see cref="SynthesizeAsync"/>; a wav stream starts with a header whose sizes say "until the end"). The cost of a Realtime stream is
+    /// known only at the end and is on <see cref="SpeechAudio.Completion"/> once the audio has been read to the end.
+    /// </summary>
     /// <param name="request">The request.</param>
     /// <param name="cancellationToken">Cancels the call and the read.</param>
     /// <returns>The audio stream; the caller disposes it.</returns>

@@ -1,11 +1,17 @@
 # OpenAI media models: image generation and editing, speech, transcription and moderation.
 # Prices are US dollars per million tokens unless an item says otherwise, read from https://developers.openai.com/api/docs/pricing on 2026-11-05
-# (sections "Image generation models", "Text to speech", "Transcription models" and the moderation row).
+# (sections "Image generation models", "Text to speech", "Transcription models" and the moderation row); the gpt-realtime-2.1-mini entry on 2026-12-08
+# (section "Realtime & Audio" and https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
 #
 # How media usage is priced here:
 #  - Image models bill tokens. inputPerMillion is the text input rate, outputPerMillion the text output rate where the model has one; image input and
 #    image output tokens are priced by the inputImageTokens and outputImageTokens items, which the pricing engine takes out of the token totals.
-#  - tts-1 and tts-1-hd bill per character of input (counter "characters"). gpt-4o-mini-tts bills tokens, but the speech endpoint reports no usage.
+#  - Speech has two paths. tts-1, tts-1-hd and gpt-4o-mini-tts go through /audio/speech and shut down on 2027-01-06 (each names its replacement
+#    in properties). tts-1 and tts-1-hd bill per character of input (counter "characters"); gpt-4o-mini-tts bills tokens, but that endpoint
+#    reports no usage, so no cost is computed for it.
+#  - gpt-realtime-2.1-mini is the replacement. It is not served on /audio/speech; the speech client reaches it over the Realtime WebSocket
+#    (property speechTransport: realtime), where every response reports its usage by modality, so its cost is computed. Cached audio and
+#    image input tokens are counted apart from cached text, with subsetOf telling the pricing engine they sit inside the cache-read counter.
 #  - whisper-1 and gpt-transcribe bill audio minutes (counter "audioSeconds", priced per second). The gpt-4o transcribe models bill tokens; their
 #    per-minute figure on the page is an estimate and is kept as a second item for responses that report duration instead of tokens.
 #  - Moderation is free.
@@ -206,6 +212,47 @@ models:
     properties:
       maxImages: 10
       edits: true
+  - name: gpt-realtime-2.1-mini
+    displayName: GPT-Realtime-2.1 mini
+    kind: speech
+    pricing:
+      inputPerMillion: 0.6
+      outputPerMillion: 2.4
+      cacheReadPerMillion: 0.06
+      asOf: "2026-12-08"
+      source: https://developers.openai.com/api/docs/pricing
+      subsetOf: { cacheReadInputAudioTokens: cacheReadInputTokens, cacheReadInputImageTokens: cacheReadInputTokens }
+      items:
+        - counter: inputAudioTokens
+          price: 10
+          label: audio input
+          asOf: "2026-12-08"
+          source: https://developers.openai.com/api/docs/pricing
+        - counter: cacheReadInputAudioTokens
+          price: 0.3
+          label: cached audio input
+          asOf: "2026-12-08"
+          source: https://developers.openai.com/api/docs/pricing
+        - counter: outputAudioTokens
+          price: 20
+          label: audio output
+          asOf: "2026-12-08"
+          source: https://developers.openai.com/api/docs/pricing
+        - counter: inputImageTokens
+          price: 0.8
+          label: image input
+          asOf: "2026-12-08"
+          source: https://developers.openai.com/api/docs/pricing
+        - counter: cacheReadInputImageTokens
+          price: 0.08
+          label: cached image input
+          asOf: "2026-12-08"
+          source: https://developers.openai.com/api/docs/pricing
+    properties:
+      speechTransport: realtime
+      voices: [alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar]
+      speedMin: 0.25
+      speedMax: 1.5
   - name: tts-1
     displayName: tts-1
     kind: speech
@@ -221,6 +268,7 @@ models:
           source: https://developers.openai.com/api/docs/pricing
     properties:
       shutdownDate: "2027-01-06"
+      replacement: gpt-realtime-2.1-mini
       usageReported: false
   - name: tts-1-hd
     displayName: tts-1-hd
@@ -237,6 +285,7 @@ models:
           source: https://developers.openai.com/api/docs/pricing
     properties:
       shutdownDate: "2027-01-06"
+      replacement: gpt-realtime-2.1-mini
       usageReported: false
   - name: gpt-4o-mini-tts
     displayName: gpt-4o-mini-tts
@@ -253,6 +302,7 @@ models:
           source: https://developers.openai.com/api/docs/pricing
     properties:
       shutdownDate: "2027-01-06"
+      replacement: gpt-realtime-2.1-mini
       usageReported: false
   - name: whisper-1
     displayName: Whisper

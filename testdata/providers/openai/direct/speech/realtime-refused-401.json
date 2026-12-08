@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "kind": "websocket",
+  "description": "The key is not valid: the server accepts the upgrade, then sends an error event (observed from the API).",
+  "path": "/v1/realtime?model=gpt-realtime-2.1-mini",
+  "status": 101,
+  "frames": [
+    {
+      "from": "server",
+      "json": {
+        "type": "error",
+        "event_id": "event_scrubbed1",
+        "error": {
+          "type": "invalid_request_error",
+          "code": "invalid_api_key",
+          "message": "Incorrect API key provided: sk-inval***********************0000. You can find your API key at https://platform.openai.com/account/api-keys.",
+          "param": null,
+          "event_id": null
+        }
+      }
+    }
+  ]
+}

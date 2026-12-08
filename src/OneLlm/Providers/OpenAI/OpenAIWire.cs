@@ -48,6 +48,8 @@ internal sealed class OpenAIWire
 
     public string Provider { get; }
 
+    public OpenAIOptions Options => _options;
+
     public string CatalogScope { get; }
 
     public OpenAIProtocol Protocol { get; }

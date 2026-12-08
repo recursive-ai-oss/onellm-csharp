@@ -28,7 +28,7 @@ public class MediaClientTests
         public Task<SpeechResponse> SynthesizeAsync(SpeechRequest request, CancellationToken cancellationToken = default)
         {
             Speech = request;
-            return Task.FromResult(new SpeechResponse { Audio = new byte[] { 1, 2, 3 }, ContentType = "audio/mpeg" });
+            return Task.FromResult(new SpeechResponse { Audio = new byte[] { 1, 2, 3 }, ContentType = "audio/wav" });
         }
 
         public Task<ImageResponse> GenerateImageAsync(ImageRequest request, CancellationToken cancellationToken = default)
@@ -67,13 +67,14 @@ public class MediaClientTests
     public async Task Text_to_speech_returns_audio_content()
     {
         var media = new FakeMedia();
-        using var client = new OneLlmTextToSpeechClient(media, "tts-1", Kit.Time);
-        TextToSpeechResponse r = await client.GetAudioAsync("hi", new TextToSpeechOptions { VoiceId = "alloy", AudioFormat = "mp3" });
+        using var client = new OneLlmTextToSpeechClient(media, "gpt-realtime-2.1-mini", Kit.Time);
+        TextToSpeechResponse r = await client.GetAudioAsync("hi", new TextToSpeechOptions { VoiceId = "marin", AudioFormat = "wav" });
         DataContent audio = Assert.IsType<DataContent>(Assert.Single(r.Contents));
-        Assert.Equal("audio/mpeg", audio.MediaType);
+        Assert.Equal("audio/wav", audio.MediaType);
         Assert.Equal(new byte[] { 1, 2, 3 }, audio.Data.ToArray());
-        Assert.Equal("alloy", media.Speech!.Voice);
-        Assert.Equal("mp3", media.Speech.Format);
+        Assert.Equal("gpt-realtime-2.1-mini", media.Speech!.Model);
+        Assert.Equal("marin", media.Speech.Voice);
+        Assert.Equal("wav", media.Speech.Format);
     }
 
     [Fact]

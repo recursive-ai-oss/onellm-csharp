@@ -86,3 +86,31 @@ onellm-mockserver --fixtures testdata/fixtures --port 5099
 
 A request is answered by the first exchange with the same method and path (including query); bodies and headers are not compared, since
 benchmark requests differ in size. Exchanges are reusable and streamed responses are written chunk by chunk with a flush after each.
+
+## WebSocket fixtures
+
+Speech over the Realtime API crosses a WebSocket, so it has its own fixture kind, in the same folders (`realtime-*.json`).
+
+```json
+{
+  "format": 1,
+  "kind": "websocket",
+  "description": "What the fixture shows, in a sentence.",
+  "path": "/v1/realtime?model=gpt-realtime-2.1-mini",
+  "status": 101,
+  "frames": [
+    { "from": "server", "json": { "type": "session.created" } },
+    { "from": "client", "json": { "type": "session.update" } }
+  ]
+}
+```
+
+- **`path`** is the connection's path and query; the credential travels in a header and is never recorded. **`status`** is the upgrade's HTTP
+  status: 101 when it opened, anything else when the server refused it (no frames then).
+- **`frames`** are the text frames in the order they crossed the wire, each from the client or the server.
+- **Replay** (`ReplayWebSocket`) is exact: the server's frames come out of `ReceiveAsync` in order, and each frame the client sends must
+  equal the next recorded client frame (JSON equality). Reading where the recording has the client sending, or sending where it has the
+  server sending, throws `FixtureMismatchException`. `AssertAllUsed()` throws when frames were never played.
+- **Recording** (`RecordingWebSocket`) wraps a live socket; `RecordedSocketFixture.Scrub` then replaces every server-minted identifier with a
+  numbered placeholder, removes secrets and cuts the audio to a few milliseconds, and `FindViolations` checks the result. The
+  `tools/OneLlm.RecordRealtime` tool does all three.

@@ -97,6 +97,14 @@ public class ScrubberTests
         foreach (string file in Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories))
         {
             string text = File.ReadAllText(file);
+            if (text.Contains("\"kind\": \"websocket\"", StringComparison.Ordinal))
+            {
+                checkedFiles++;
+                IReadOnlyList<string> socketFound = RecordedSocketFixture.Parse(text).FindViolations();
+                Assert.True(socketFound.Count == 0, $"{Path.GetRelativePath(root, file)}: {string.Join("; ", socketFound)}");
+                continue;
+            }
+
             if (!text.Contains("\"exchanges\"", StringComparison.Ordinal))
             {
                 continue;

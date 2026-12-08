@@ -103,4 +103,7 @@ public sealed class OpenAIOptions
     /// reasoning items travel as encrypted content, so nothing is stored and the provider stays stateless.
     /// </summary>
     public bool Store { get; init; }
+
+    // How speech over the Realtime API opens its WebSocket. Null uses a ClientWebSocket on the shared client; tests supply a replay.
+    internal RealtimeConnector? RealtimeConnector { get; init; }
 }

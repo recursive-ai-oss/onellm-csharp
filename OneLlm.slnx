@@ -25,6 +25,7 @@
     <Project Path="tools/OneLlm.DeciderParity/OneLlm.DeciderParity.csproj" />
     <Project Path="tools/OneLlm.JsDeciderParity/OneLlm.JsDeciderParity.csproj" />
     <Project Path="tools/OneLlm.LiveSmoke/OneLlm.LiveSmoke.csproj" />
+    <Project Path="tools/OneLlm.RecordRealtime/OneLlm.RecordRealtime.csproj" />
     <Project Path="tools/OneLlm.MockServer/OneLlm.MockServer.csproj" />
     <Project Path="tools/OneLlm.Corpus/OneLlm.Corpus.csproj" />
     <Project Path="tools/OneLlm.TemplateDiff/OneLlm.TemplateDiff.csproj" />

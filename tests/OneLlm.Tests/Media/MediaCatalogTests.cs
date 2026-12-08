@@ -15,7 +15,7 @@ public class MediaCatalogTests
         foreach (string m in new[]
         {
             "gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2.5-sunburst", "gpt-image-2.5-flare", "gpt-image-2", "gpt-image-1.5", "gpt-image-1-mini",
-            "chatgpt-image-latest", "tts-1", "tts-1-hd", "gpt-4o-mini-tts", "whisper-1", "gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe",
+            "chatgpt-image-latest", "gpt-realtime-2.1-mini", "tts-1", "tts-1-hd", "gpt-4o-mini-tts", "whisper-1", "gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe",
             "gpt-4o-transcribe-diarize", "omni-moderation-latest", "omni-moderation-2024-09-26", "text-moderation-latest", "text-moderation-stable",
             "gemini-nano-banana-2.1", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-3-pro-image", "gemini-3.8-flash-tts",
             "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
@@ -78,6 +78,41 @@ public class MediaCatalogTests
     {
         // The same usage as above with the batch multiplier 0.5: 0.03528 / 2.
         Assert.Equal(0.01764m, Price("gpt-image-1.5", U(1060, 1000, ("inputImageTokens", 60), ("outputImageTokens", 900)), new PricingContext { Batch = true }).Total);
+    }
+
+    [Fact]
+    public void Realtime_speech_is_priced_per_token_class_with_the_cached_parts_apart()
+    {
+        // gpt-realtime-2.1-mini, per million: text in 0.6, cached text 0.06, text out 2.4, audio in 10, cached audio 0.3, audio out 20,
+        // image in 0.8, cached image 0.08. A usage with every class, worked out by hand:
+        //   input 500 = 100 cached (40 text, 30 audio, 30 image) + 400 uncached (250 text, 100 audio, 50 image)
+        //   output 200 = 150 audio + 50 text
+        //   uncached text   250 x 0.6  = 150.0
+        //   cached text      40 x 0.06 =   2.4
+        //   audio in        100 x 10   = 1000.0
+        //   cached audio     30 x 0.3  =   9.0
+        //   image in         50 x 0.8  =  40.0
+        //   cached image     30 x 0.08 =   2.4
+        //   text out         50 x 2.4  = 120.0
+        //   audio out       150 x 20   = 3000.0
+        //   sum 4323.8 per million = 0.0043238. Checked with bc: 150+2.4+1000+9+40+2.4+120+3000 = 4323.8.
+        var usage = new Usage
+        {
+            InputTokens = 400,
+            CacheReadInputTokens = 100,
+            OutputTokens = 200,
+            Counters = new Dictionary<string, long>
+            {
+                ["inputAudioTokens"] = 100,
+                ["cacheReadInputAudioTokens"] = 30,
+                ["inputImageTokens"] = 50,
+                ["cacheReadInputImageTokens"] = 30,
+                ["outputAudioTokens"] = 150,
+            },
+        };
+        Cost c = Price("gpt-realtime-2.1-mini", usage);
+        Assert.Equal(0.0043238m, c.Total);
+        Assert.Equal(8, c.Lines.Count);
     }
 
     [Fact]

@@ -291,10 +291,16 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
     public async Task<SpeechResponse> SynthesizeAsync(SpeechRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (IsRealtimeSpeech(request.Model))
+        {
+            return await SynthesizeRealtimeAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
         ReadOnlyMemory<byte> body = WriteSpeechRequest(request, stream: false);
         using HttpResponseMessage response = await PostJsonAsync("audio/speech", request.Model, body, sse: false, cancellationToken, accept: "audio/*").ConfigureAwait(false);
         byte[] audio = await wire.Http.ReadBodyAsync(response, MaxBodyBytes, cancellationToken).ConfigureAwait(false);
         var warnings = new List<ResponseWarning>();
+        AddDeprecation(request.Model, warnings);
         (Usage? usage, Cost? cost) = PriceSpeech(request, warnings);
         return new SpeechResponse
         {
@@ -309,6 +315,11 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
     public async Task<SpeechAudio> StreamSynthesisAsync(SpeechRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (IsRealtimeSpeech(request.Model))
+        {
+            return await StreamRealtimeAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
         // stream_format "audio" (the default) is the chunked audio body itself; "sse" would wrap each chunk in a JSON event.
         ReadOnlyMemory<byte> body = WriteSpeechRequest(request, stream: true);
         HttpResponseMessage response = await PostJsonAsync("audio/speech", request.Model, body, sse: false, cancellationToken, accept: "audio/*").ConfigureAwait(false);
@@ -316,6 +327,7 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
         {
             Stream audio = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             var warnings = new List<ResponseWarning>();
+            AddDeprecation(request.Model, warnings);
             (_, Cost? cost) = PriceSpeech(request, warnings);
             return new SpeechAudio(audio, response.Content.Headers.ContentType?.ToString() ?? MediaCosting.AudioContentType(request.Format), response)
             {
@@ -328,6 +340,193 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
             response.Dispose();
             throw;
         }
+    }
+
+    // ---- speech over the Realtime API ----
+
+    // gpt-realtime-2.1-mini is not served on /audio/speech; it runs only on the Realtime API (models page, Endpoints table). The catalog entry says
+    // so with speechTransport: realtime. Without a catalog the model family name decides, so a bare client still reaches the right endpoint.
+    private bool IsRealtimeSpeech(string model)
+    {
+        if (MediaCosting.Resolve(catalog, wire.CatalogScope, model)?.Model?.Properties is { } props && props.TryGetValue("speechTransport", out object? transport))
+        {
+            return string.Equals(transport as string, "realtime", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return model.StartsWith("gpt-realtime", StringComparison.Ordinal);
+    }
+
+    private async Task<SpeechResponse> SynthesizeRealtimeAsync(SpeechRequest request, CancellationToken cancellationToken)
+    {
+        (RealtimeFormat format, string voice) = CheckRealtimeRequest(request);
+        RealtimeSpeechRun run = await RealtimeSpeechRun.OpenAsync(wire, time, request, format, voice, cancellationToken).ConfigureAwait(false);
+        await using (run.ConfigureAwait(false))
+        {
+            using var pcm = new MemoryStream();
+            byte[]? chunk;
+            while ((chunk = await run.ReadAudioAsync(cancellationToken).ConfigureAwait(false)) is not null)
+            {
+                if (pcm.Length + chunk.Length > MaxBodyBytes)
+                {
+                    throw new MalformedResponseException(wire.Provider, $"the audio is larger than {MaxBodyBytes} bytes.");
+                }
+
+                pcm.Write(chunk);
+            }
+
+            SpeechCompletion done = CompleteRealtime(request, run);
+            byte[] audio;
+            if (format.WavHeader)
+            {
+                byte[] header = RealtimeFormat.BuildWavHeader((int)pcm.Length);
+                audio = new byte[header.Length + (int)pcm.Length];
+                header.CopyTo(audio, 0);
+                pcm.GetBuffer().AsSpan(0, (int)pcm.Length).CopyTo(audio.AsSpan(header.Length));
+            }
+            else
+            {
+                audio = pcm.ToArray();
+            }
+
+            return new SpeechResponse
+            {
+                Audio = audio,
+                ContentType = format.ContentType,
+                Usage = done.Usage,
+                Cost = done.Cost,
+                Warnings = done.Warnings,
+                Transcript = done.Transcript,
+            };
+        }
+    }
+
+    private async Task<SpeechAudio> StreamRealtimeAsync(SpeechRequest request, CancellationToken cancellationToken)
+    {
+        (RealtimeFormat format, string voice) = CheckRealtimeRequest(request);
+        RealtimeSpeechRun run = await RealtimeSpeechRun.OpenAsync(wire, time, request, format, voice, cancellationToken).ConfigureAwait(false);
+        SpeechAudio? result = null;
+        var warnings = new List<ResponseWarning>();
+        AddDeprecation(request.Model, warnings);
+        // A stream's wav header cannot name its length; the sizes say "until the end".
+        var stream = new RealtimeAudioStream(
+            run,
+            format.WavHeader ? RealtimeFormat.BuildWavHeader(null) : null,
+            r => CompleteRealtime(request, r),
+            c => result!.Completion = c,
+            cancellationToken);
+        result = new SpeechAudio(stream, format.ContentType) { Warnings = warnings };
+        return result;
+    }
+
+    // Refuses, before anything is sent, what the Realtime transport cannot do: formats it has no encoder for, a speed outside its range,
+    // a voice it does not offer, several speakers. Nothing is converted or replaced silently.
+    private (RealtimeFormat Format, string Voice) CheckRealtimeRequest(SpeechRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Model))
+        {
+            throw new ArgumentException("A speech request needs a model.", nameof(request));
+        }
+
+        if (string.IsNullOrEmpty(request.Input))
+        {
+            throw new ArgumentException("A speech request needs text to speak.", nameof(request));
+        }
+
+        if (request.Speakers is { Count: > 0 })
+        {
+            throw new ArgumentException("OpenAI speech takes one voice; it has no multi-speaker mode.", nameof(request));
+        }
+
+        RealtimeFormat format = RealtimeFormat.Resolve(request.Model, request.Format);
+        Dictionary<string, object?>? props = MediaCosting.Resolve(catalog, wire.CatalogScope, request.Model)?.Model?.Properties;
+        // Speed is a post-processing adjustment in the range the Realtime reference gives (0.25 to 1.5, client events, session.audio.output.speed).
+        double min = Number(props, "speedMin") ?? 0.25;
+        double max = Number(props, "speedMax") ?? 1.5;
+        if (request.Speed is { } speed && (speed < min || speed > max))
+        {
+            throw new UnsupportedParameterException(request.Model, "speed", $"{speed} is outside the {min} to {max} the Realtime API accepts");
+        }
+
+        string voice = request.Voice ?? "alloy";
+        if (props is not null && props.TryGetValue("voices", out object? list) && list is System.Collections.IEnumerable voices and not string)
+        {
+            string[] names = [.. voices.Cast<object?>().Select(v => v?.ToString() ?? "")];
+            if (names.Length > 0 && !names.Contains(voice, StringComparer.Ordinal))
+            {
+                throw new UnsupportedParameterException(request.Model, "voice", $"'{voice}' is not a voice of this model; the voices are {string.Join(", ", names)} (voices)");
+            }
+        }
+
+        return (format, voice);
+    }
+
+    private static double? Number(Dictionary<string, object?>? props, string name) =>
+        props is not null && props.TryGetValue(name, out object? v) && v is not null && double.TryParse(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : null;
+
+    // Prices the usage from response.done and compares what the model said with what it was given. The transcript is the model's own report of the
+    // audio it made; a difference beyond case, spacing and punctuation is worth a warning because the audio is what the caller will play.
+    private SpeechCompletion CompleteRealtime(SpeechRequest request, RealtimeSpeechRun run)
+    {
+        var warnings = new List<ResponseWarning>();
+        AddDeprecation(request.Model, warnings);
+        Usage? usage = run.Usage;
+        Cost? cost = null;
+        if (usage is null)
+        {
+            warnings.Add(new ResponseWarning("usage_missing", $"The Realtime response from '{request.Model}' reported no usage, so the cost was not computed."));
+        }
+        else
+        {
+            (usage, cost) = MediaCosting.Price(catalog, wire.CatalogScope, request.Model, usage, time, warnings);
+        }
+
+        string transcript = run.Transcript;
+        if (transcript.Length == 0)
+        {
+            warnings.Add(new ResponseWarning("transcript_missing", "The Realtime response carried no transcript, so the spoken text could not be compared with the input."));
+        }
+        else if (!SameWords(request.Input, transcript))
+        {
+            warnings.Add(new ResponseWarning("transcript_mismatch", "The model's transcript of the audio differs from the input text; it may have answered, paraphrased or skipped part of it. See SpeechResponse.Transcript."));
+        }
+
+        return new SpeechCompletion(usage, cost, transcript.Length == 0 ? null : transcript, warnings);
+    }
+
+    // Equal once case, spacing and punctuation are ignored: letters and digits in order.
+    internal static bool SameWords(string expected, string spoken)
+    {
+        static string Key(string text)
+        {
+            var sb = new StringBuilder(text.Length);
+            foreach (char c in text)
+            {
+                if (char.IsLetterOrDigit(c))
+                {
+                    sb.Append(char.ToLowerInvariant(c));
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        return Key(expected) == Key(spoken);
+    }
+
+    // A model with a shutdownDate in the catalog still works until then; the response says so, with the replacement the entry names.
+    // The wording follows the runtime clock: before the date the model shuts down, after it the model shut down.
+    private void AddDeprecation(string model, List<ResponseWarning> warnings)
+    {
+        Dictionary<string, object?>? props = MediaCosting.Resolve(catalog, wire.CatalogScope, model)?.Model?.Properties;
+        if (props is null || !props.TryGetValue("shutdownDate", out object? raw) || !DateOnly.TryParse(Convert.ToString(raw, System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture, out DateOnly date))
+        {
+            return;
+        }
+
+        bool past = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime) >= date;
+        string when = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        string replacement = props.TryGetValue("replacement", out object? r) && r is string name && name.Length > 0 ? $"; use '{name}' instead" : "";
+        warnings.Add(new ResponseWarning("model_deprecated", $"'{model}' {(past ? "shut down" : "shuts down")} on {when}{replacement}.", "model"));
     }
 
     public static ReadOnlyMemory<byte> WriteSpeechRequest(SpeechRequest request, bool stream)
@@ -388,8 +587,9 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
         return body.Finish();
     }
 
-    // OpenAI's speech endpoint returns bare audio with no usage. tts-1 and tts-1-hd are priced per character, which is known from the input;
-    // gpt-4o-mini-tts is priced per token and the response does not say how many, so its cost cannot be computed.
+    // The /audio/speech endpoint returns bare audio with no usage (the models that still use it are retiring on 2027-01-06). tts-1 and tts-1-hd are
+    // priced per character, which is known from the input; gpt-4o-mini-tts is priced per token and the response does not say how many, so its cost
+    // cannot be computed. Speech over the Realtime API reports its usage and is priced in CompleteRealtime.
     private (Usage? Usage, Cost? Cost) PriceSpeech(SpeechRequest request, List<ResponseWarning> warnings)
     {
         if (catalog is null)

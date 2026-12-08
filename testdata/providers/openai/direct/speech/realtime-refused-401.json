@@ -1,7 +1,7 @@
 {
   "format": 1,
   "kind": "websocket",
-  "description": "The upgrade is refused because the key is not valid.",
+  "description": "The key is not valid: the server accepts the upgrade, then sends an error event (observed from the API).",
   "path": "/v1/realtime?model=gpt-realtime-2.1-mini",
   "status": 101,
   "frames": [

@@ -1,6 +1,6 @@
 # RecursiveAI.OneLlm
 
-**LLM inference and agent runtime for .NET.** One message model and one set of calls over Anthropic, OpenAI and Gemini (first-party and on Azure, Bedrock and Vertex) and OpenAI-compatible servers; a layered model catalog that prices every call in `decimal` line items; and agents, scripts and deciders as files you can read, run, save and resume. The core depends on the base class library, OneYaml and OneImage only, and is trim and NativeAOT safe on its main paths. Requires .NET 10.
+**LLM inference and agent runtime for .NET.** One message model and one set of calls over Anthropic, OpenAI and Gemini (first-party and on Azure, Bedrock and Vertex) and OpenAI-compatible servers; a layered model catalog that prices every call in `decimal` line items; and agents, scripts and deciders as files you can read, run, save and resume. The core depends on the base class library, OneYaml, OneImage and OneAudio only, and is trim and NativeAOT safe on its main paths. Requires .NET 10.
 
 OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 

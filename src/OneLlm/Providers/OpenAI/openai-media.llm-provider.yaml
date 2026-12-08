@@ -10,7 +10,8 @@
 #    in properties). tts-1 and tts-1-hd bill per character of input (counter "characters"); gpt-4o-mini-tts bills tokens, but that endpoint
 #    reports no usage, so no cost is computed for it.
 #  - gpt-realtime-2.1-mini is the replacement. It is not served on /audio/speech; the speech client reaches it over the Realtime WebSocket
-#    (property speechTransport: realtime), where every response reports its usage by modality, so its cost is computed. Cached audio and
+#    (property speechTransport: realtime), where every response reports its usage by modality, so its cost is computed. The API outputs PCM and
+#    G.711 only; the library encodes the rest of the /audio/speech formats from the PCM (property formats; mp3 waits for an MP3 encoder). Cached audio and
 #    image input tokens are counted apart from cached text, with subsetOf telling the pricing engine they sit inside the cache-read counter.
 #  - whisper-1 and gpt-transcribe bill audio minutes (counter "audioSeconds", priced per second). The gpt-4o transcribe models bill tokens; their
 #    per-minute figure on the page is an estimate and is kept as a second item for responses that report duration instead of tokens.
@@ -251,6 +252,7 @@ models:
     properties:
       speechTransport: realtime
       voices: [alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar]
+      formats: [wav, pcm, flac, opus, aac, pcmu, pcma]
       speedMin: 0.25
       speedMax: 1.5
   - name: tts-1

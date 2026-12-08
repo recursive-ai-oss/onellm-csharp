@@ -376,12 +376,19 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
 
             SpeechCompletion done = CompleteRealtime(request, run);
             byte[] audio;
-            if (format.WavHeader)
+            if (format.CreateEncoder(pcm.Length) is { } encoder)
             {
-                byte[] header = RealtimeFormat.BuildWavHeader((int)pcm.Length);
-                audio = new byte[header.Length + (int)pcm.Length];
-                header.CopyTo(audio, 0);
-                pcm.GetBuffer().AsSpan(0, (int)pcm.Length).CopyTo(audio.AsSpan(header.Length));
+                using SpeechEncoder owned = encoder;
+                // The whole PCM is in hand, so the encoder can write exact sizes and checksums in its header.
+                encoder.Write(pcm.GetBuffer().AsSpan(0, (int)pcm.Length));
+                encoder.Finish();
+                using var file = new MemoryStream();
+                while (encoder.TryTake(out byte[] part))
+                {
+                    file.Write(part);
+                }
+
+                audio = file.ToArray();
             }
             else
             {
@@ -407,10 +414,10 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
         SpeechAudio? result = null;
         var warnings = new List<ResponseWarning>();
         AddDeprecation(request.Model, warnings);
-        // A stream's wav header cannot name its length; the sizes say "until the end".
+        // Encoded formats are written frame by frame as PCM arrives; a wav header cannot name its length yet, so its sizes say "until the end".
         var stream = new RealtimeAudioStream(
             run,
-            format.WavHeader ? RealtimeFormat.BuildWavHeader(null) : null,
+            format.CreateEncoder(null),
             r => CompleteRealtime(request, r),
             c => result!.Completion = c,
             cancellationToken);
@@ -418,7 +425,7 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
         return result;
     }
 
-    // Refuses, before anything is sent, what the Realtime transport cannot do: formats it has no encoder for, a speed outside its range,
+    // Refuses, before anything is sent, what the Realtime transport cannot do: a format with no encoder (mp3, for now), a speed outside its range,
     // a voice it does not offer, several speakers. Nothing is converted or replaced silently.
     private (RealtimeFormat Format, string Voice) CheckRealtimeRequest(SpeechRequest request)
     {

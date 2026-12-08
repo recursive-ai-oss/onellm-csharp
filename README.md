@@ -1,6 +1,6 @@
 # OneLLM
 
-**LLM inference and agent runtime for .NET.** One message model and one set of calls over Anthropic, OpenAI and Gemini (first-party and on Azure, Bedrock and Vertex) and OpenAI-compatible servers. A layered model catalog prices every call in `decimal` line items. Agents, scripts and deciders are files you can read, run, persist, fork and resume. The core depends on the base class library, OneYaml and OneImage only, and is trim and NativeAOT safe on its main paths.
+**LLM inference and agent runtime for .NET.** One message model and one set of calls over Anthropic, OpenAI and Gemini (first-party and on Azure, Bedrock and Vertex) and OpenAI-compatible servers. A layered model catalog prices every call in `decimal` line items. Agents, scripts and deciders are files you can read, run, persist, fork and resume. The core depends on the base class library, OneYaml, OneImage and OneAudio only, and is trim and NativeAOT safe on its main paths.
 
 NuGet: `RecursiveAI.OneLlm` (namespace `OneLlm`). Requires .NET 10.
 
@@ -76,7 +76,7 @@ All packages share one version.
 
 | Package | Adds | Depends on |
 |---|---|---|
-| `RecursiveAI.OneLlm` | message model, catalog and pricing, providers and deployments, templating, runtime, agents, tools and generators, deciders, file and memory stores, JSONL and event sinks, OpenTelemetry | BCL, OneYaml, OneImage |
+| `RecursiveAI.OneLlm` | message model, catalog and pricing, providers and deployments, templating, runtime, agents, tools and generators, deciders, file and memory stores, JSONL and event sinks, OpenTelemetry | BCL, OneYaml, OneImage, OneAudio |
 | `RecursiveAI.OneLlm.Web` | `fetch_webpage_markdown` | core, OneHtml |
 | `RecursiveAI.OneLlm.JavaScript` | JavaScript tools, hooks and decider logic in a sandbox, and `run_javascript` | core, OneEcma |
 | `RecursiveAI.OneLlm.Extensions.AI` | OneLLM models as `IChatClient` and friends; any `IChatClient` as a provider; `AIFunction` and `ITool` both ways | core, Microsoft.Extensions.AI.Abstractions |

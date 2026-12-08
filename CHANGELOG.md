@@ -6,8 +6,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
-- OpenAI speech with `gpt-realtime-2.1-mini`, OpenAI's replacement for `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts`. That model is served only on the Realtime API, so `SynthesizeAsync` and `StreamSynthesisAsync` reach it over a WebSocket, chosen by the model's catalog entry; nothing changes for callers. Its formats are `wav` (the default; 24 kHz PCM), `pcm`, `pcmu` and `pcma`. mp3, opus, aac and flac are refused with an error that names the formats that work. Usage is reported, so the response carries a line-item cost. See [media](docs/media.md#speech).
+- OpenAI speech with `gpt-realtime-2.1-mini`, OpenAI's replacement for `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts`. That model is served only on the Realtime API, so `SynthesizeAsync` and `StreamSynthesisAsync` reach it over a WebSocket, chosen by the model's catalog entry; the speech API is unchanged. The formats are those of `/v1/audio/speech` (`wav`, `pcm`, `flac`, `opus`, `aac`, with the same media types), made from the API's 24 kHz PCM, and streamed frame by frame; `pcmu` and `pcma` are added. `mp3` is refused with an error that names the formats that work until the audio codec library has an MP3 encoder, and the default format is `wav` until then (`mp3` after). Usage is reported, so the response carries a line-item cost. See [media](docs/media.md#speech).
 - `SpeechResponse.Transcript`, what the model reports having spoken, with a `transcript_mismatch` or `transcript_missing` warning when it differs from the input or is absent. `SpeechAudio.Completion` carries the usage, cost, transcript and warnings once a speech stream has been read to the end.
+
+### Dependencies
+
+- The core package now references `RecursiveAI.OneAudio` 1.8.0 (BCL-only, trim- and AOT-safe) to encode speech.
 
 ### Deprecated
 

@@ -24,51 +24,44 @@ internal sealed class WebSocketRefusedException(int statusCode, TimeSpan? retryA
     public TimeSpan? RetryAfter { get; } = retryAfter;
 }
 
-/// <summary>An audio format the Realtime API can produce, and how the bytes are presented to the caller.</summary>
-internal sealed record RealtimeFormat(string Name, string WireType, int? WireRate, string ContentType, bool WavHeader)
+/// <summary>
+/// A speech format and how it is made over the Realtime API. The server outputs audio/pcm (24 kHz), audio/pcmu and audio/pcma (client events
+/// reference, <c>session.audio.output.format</c>); every other format is encoded here from the 24 kHz PCM by a <see cref="SpeechEncoder"/>.
+/// </summary>
+internal sealed record RealtimeFormat(string Name, string WireType, int? WireRate, string ContentType, bool Encoded)
 {
-    public const int PcmRate = 24000;
-
-    // Output formats of a Realtime session (client events reference, session.audio.output.format): audio/pcm at 24 kHz, audio/pcmu and audio/pcma.
-    // wav is the same 24 kHz PCM with a RIFF header in front, which needs no codec.
-    public static readonly RealtimeFormat Wav = new("wav", "audio/pcm", PcmRate, "audio/wav", true);
-    public static readonly RealtimeFormat Pcm = new("pcm", "audio/pcm", PcmRate, "audio/L16;rate=24000", false);
     public static readonly RealtimeFormat Pcmu = new("pcmu", "audio/pcmu", null, "audio/PCMU;rate=8000", false);
     public static readonly RealtimeFormat Pcma = new("pcma", "audio/pcma", null, "audio/PCMA;rate=8000", false);
 
-    public const string Supported = "wav, pcm, pcmu, pcma";
-
-    /// <summary>Resolves a requested format. Null means wav, the one that plays without being told its sample rate.</summary>
-    public static RealtimeFormat Resolve(string model, string? format) => format?.ToLowerInvariant() switch
+    /// <summary>The formats <c>/audio/speech</c> offers, plus pcmu and pcma. A null name means the default.</summary>
+    public static RealtimeFormat Resolve(string model, string? format)
     {
-        null or "wav" => Wav,
-        "pcm" => Pcm,
-        "pcmu" or "g711_ulaw" => Pcmu,
-        "pcma" or "g711_alaw" => Pcma,
-        var other => throw new UnsupportedParameterException(model, "format", $"'{other}' cannot be produced over the Realtime API, which has no encoder for it; the formats that work are {Supported}"),
-    };
+        string name = (format ?? SpeechEncoder.DefaultFormat).ToLowerInvariant();
+        switch (name)
+        {
+            case "pcmu" or "g711_ulaw":
+                return Pcmu;
+            case "pcma" or "g711_alaw":
+                return Pcma;
+        }
 
-    /// <summary>A RIFF/WAVE header for 16-bit mono PCM at 24 kHz. <paramref name="dataLength"/> is null when the length is not known yet (a stream).</summary>
-    public static byte[] BuildWavHeader(int? dataLength)
-    {
-        // A stream cannot know its length: the maximum value in both size fields is the usual way to say "until the end".
-        uint data = dataLength is { } n ? (uint)n : uint.MaxValue;
-        uint riff = dataLength is { } m ? 36u + (uint)m : uint.MaxValue;
-        byte[] h = new byte[44];
-        "RIFF"u8.CopyTo(h);
-        BitConverter.TryWriteBytes(h.AsSpan(4), riff);
-        "WAVEfmt "u8.CopyTo(h.AsSpan(8));
-        BitConverter.TryWriteBytes(h.AsSpan(16), 16u);
-        BitConverter.TryWriteBytes(h.AsSpan(20), (ushort)1);
-        BitConverter.TryWriteBytes(h.AsSpan(22), (ushort)1);
-        BitConverter.TryWriteBytes(h.AsSpan(24), (uint)PcmRate);
-        BitConverter.TryWriteBytes(h.AsSpan(28), (uint)(PcmRate * 2));
-        BitConverter.TryWriteBytes(h.AsSpan(32), (ushort)2);
-        BitConverter.TryWriteBytes(h.AsSpan(34), (ushort)16);
-        "data"u8.CopyTo(h.AsSpan(36));
-        BitConverter.TryWriteBytes(h.AsSpan(40), data);
-        return h;
+        if (!SpeechEncoder.IsLocalFormat(name))
+        {
+            throw new UnsupportedParameterException(model, "format", $"'{name}' is not a speech format; the formats that work are {SpeechEncoder.WorkingFormats}");
+        }
+
+        // The same media types /audio/speech sends for each format (observed from the API).
+        string type = name switch { "wav" => "audio/wav", "pcm" => "audio/pcm", "flac" => "audio/flac", "opus" => "audio/opus", "aac" => "audio/aac", _ => "audio/mpeg" };
+        if (!SpeechEncoder.HasEncoder(name))
+        {
+            throw new UnsupportedParameterException(model, "format", $"'{name}' cannot be produced for this model yet: the audio codec library has no encoder for it; the formats that work are {SpeechEncoder.WorkingFormats}");
+        }
+
+        return new RealtimeFormat(name, "audio/pcm", 24000, type, true);
     }
+
+    /// <summary>The encoder for this format, or null when the server's own bytes are the answer (pcmu, pcma).</summary>
+    public SpeechEncoder? CreateEncoder(long? totalPcmBytes) => Encoded ? SpeechEncoder.Create(Name, totalPcmBytes) : null;
 }
 
 /// <summary>
@@ -574,23 +567,23 @@ internal sealed class RealtimeSpeechRun : IAsyncDisposable
     }
 }
 
-/// <summary>The audio of a Realtime speech response as a read-only stream, with the wav header in front when one was asked for.</summary>
+/// <summary>The audio of a Realtime speech response as a read-only stream: the server's bytes, or the encoder's output as it produces frames.</summary>
 internal sealed class RealtimeAudioStream : Stream
 {
     private readonly RealtimeSpeechRun _run;
+    private readonly SpeechEncoder? _encoder;
     private readonly Func<RealtimeSpeechRun, SpeechCompletion> _complete;
     private readonly Action<SpeechCompletion> _report;
     private readonly CancellationToken _lifetime;
-    private byte[]? _header;
-    private int _headerAt;
     private byte[]? _chunk;
     private int _chunkAt;
     private bool _ended;
+    private bool _finishedEncoder;
 
-    public RealtimeAudioStream(RealtimeSpeechRun run, byte[]? header, Func<RealtimeSpeechRun, SpeechCompletion> complete, Action<SpeechCompletion> report, CancellationToken lifetime)
+    public RealtimeAudioStream(RealtimeSpeechRun run, SpeechEncoder? encoder, Func<RealtimeSpeechRun, SpeechCompletion> complete, Action<SpeechCompletion> report, CancellationToken lifetime)
     {
         _run = run;
-        _header = header;
+        _encoder = encoder;
         _complete = complete;
         _report = report;
         _lifetime = lifetime;
@@ -617,35 +610,51 @@ internal sealed class RealtimeAudioStream : Stream
             return 0;
         }
 
-        if (_header is { } header)
-        {
-            int n = Math.Min(buffer.Length, header.Length - _headerAt);
-            header.AsSpan(_headerAt, n).CopyTo(buffer.Span);
-            _headerAt += n;
-            if (_headerAt == header.Length)
-            {
-                _header = null;
-            }
-
-            return n;
-        }
-
         while (_chunk is null || _chunkAt >= _chunk.Length)
         {
+            if (_encoder is not null && _encoder.TryTake(out byte[] encoded))
+            {
+                _chunk = encoded;
+                _chunkAt = 0;
+                continue;
+            }
+
             if (_ended)
             {
                 return 0;
             }
 
-            using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, cancellationToken);
-            _chunk = await _run.ReadAudioAsync(linked.Token).ConfigureAwait(false);
-            _chunkAt = 0;
-            if (_chunk is null)
+            if (_finishedEncoder)
             {
                 _ended = true;
-                _report(_complete(_run));
-                await _run.DisposeAsync().ConfigureAwait(false);
-                return 0;
+                continue;
+            }
+
+            using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, cancellationToken);
+            byte[]? pcm = await _run.ReadAudioAsync(linked.Token).ConfigureAwait(false);
+            if (pcm is not null)
+            {
+                if (_encoder is null)
+                {
+                    _chunk = pcm;
+                    _chunkAt = 0;
+                }
+                else
+                {
+                    _encoder.Write(pcm);
+                }
+
+                continue;
+            }
+
+            // The response is over: flush the encoder, report, and let the remaining output drain.
+            _finishedEncoder = true;
+            _encoder?.Finish();
+            _report(_complete(_run));
+            await _run.DisposeAsync().ConfigureAwait(false);
+            if (_encoder is null)
+            {
+                _ended = true;
             }
         }
 
@@ -673,6 +682,7 @@ internal sealed class RealtimeAudioStream : Stream
 
     public override async ValueTask DisposeAsync()
     {
+        _encoder?.Dispose();
         await _run.DisposeAsync().ConfigureAwait(false);
         await base.DisposeAsync().ConfigureAwait(false);
     }
@@ -681,6 +691,7 @@ internal sealed class RealtimeAudioStream : Stream
     {
         if (disposing)
         {
+            _encoder?.Dispose();
             _run.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
 

@@ -15,6 +15,17 @@ All notable changes to this project are documented in this file. The format foll
 - `ISecretStore`, `MemorySecretStore` and host-selected `SecretScope`; `ctx.secret` resolves only within that scope and redacts resolved values from JavaScript results, diagnostics and logs. Tool contexts can register secrets for log redaction.
 - `JsToolWatcher` reconciles host-selected tool folders, replaces changed tools and removes deleted entries, retaining last-good definitions on invalid edits. Uses the registry’s existing add/remove and version signal.
 
+## [1.0.3] - 2026-12-08
+
+### Fixed
+
+- Speech with `gpt-realtime-2.1-mini` restores the mp3, opus, aac and flac formats that 1.0.2 refused, encoded in the library; formats and content types match `/v1/audio/speech`. `mp3` (24 kHz mono, 128 kbit/s, the default again), `wav`, `pcm`, `flac`, `opus` (Ogg Opus) and `aac` (ADTS) are made from the Realtime API's 24 kHz PCM and streamed frame by frame; `pcmu` and `pcma` stay as additions. See [media](docs/media.md#speech).
+- The `pcm` format is returned as `audio/pcm`, the media type `/v1/audio/speech` sends, where 1.0.2 returned `audio/L16;rate=24000` for this model.
+
+### Dependencies
+
+- The core package now references `RecursiveAI.OneAudio` 1.9.0 (BCL-only, trim- and AOT-safe) to encode speech.
+
 ## [1.0.2] - 2026-12-08
 
 ### Added

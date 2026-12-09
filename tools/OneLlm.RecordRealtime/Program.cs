@@ -16,6 +16,7 @@ namespace OneLlm.RecordRealtime;
 ///
 ///   OneLlm.RecordRealtime record   --out &lt;fixture dir&gt;     one live call per scenario, written as WebSocket fixtures
 ///   OneLlm.RecordRealtime fidelity --report &lt;file&gt;         a live call per varied input; prints no audio
+///   OneLlm.RecordRealtime formats  --report &lt;file&gt;         encodes live PCM in every format, checks each with ffprobe and ffmpeg and with a transcription
 ///
 /// The key comes from <c>OPENAI_API_KEY</c>, set by the calling script. Fixtures are scrubbed before they are written and checked afterwards;
 /// a fixture that still holds a key-shaped value or a server-minted identifier is not written.
@@ -40,13 +41,13 @@ public static class Entry
         }
 
         string key = Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? "";
-        if (command is not ("record" or "fidelity") || output is null || key.Length == 0)
+        if (command is not ("record" or "fidelity" or "formats") || output is null || key.Length == 0)
         {
             Console.Error.WriteLine("usage: OneLlm.RecordRealtime record --out <dir> | fidelity --report <file>   (OPENAI_API_KEY in the environment)");
             return 2;
         }
 
-        return command == "record" ? await RecordAsync(key, output) : await FidelityAsync(key, output);
+        return command switch { "record" => await RecordAsync(key, output), "fidelity" => await FidelityAsync(key, output), _ => await FormatsAsync(key, output) };
     }
 
     private static async Task<int> RecordAsync(string key, string dir)
@@ -169,6 +170,126 @@ public static class Entry
         File.WriteAllText(report, sb.ToString(), new UTF8Encoding(false));
         Console.WriteLine($"verbatim {verbatim} of {total}");
         return 0;
+    }
+
+    // For some varied inputs: one live synthesis as PCM, then every encoder run over those same samples, whole and in odd-sized pieces. Each file is
+    // probed and decoded with ffprobe and ffmpeg (black boxes, on the PATH), its decoded length compared with the PCM's, and transcribed;
+    // the transcript of each format is compared with the one of the wav of the same PCM and with the input.
+    private static async Task<int> FormatsAsync(string key, string report)
+    {
+        OpenAIProvider provider = Provider(key, null);
+        var sb = new StringBuilder();
+        string dir = Path.Combine(Path.GetTempPath(), "onellm-formats-" + Environment.ProcessId);
+        Directory.CreateDirectory(dir);
+        string[] formats = ["wav", "mp3", "flac", "opus", "aac"];
+        var sameAsWav = formats.ToDictionary(f => f, _ => 0);
+        var sameAsInput = formats.ToDictionary(f => f, _ => 0);
+        var maxDelta = formats.ToDictionary(f => f, _ => 0.0);
+        int inputsRun = 0;
+        foreach (int index in new[] { 0, 1, 3, 4, 7, 8 })
+        {
+            (string label, string text) = Inputs[index];
+            SpeechResponse r = await provider.SynthesizeAsync(new SpeechRequest { Model = Model, Input = text, Format = "pcm" });
+            byte[] pcm = r.Audio.ToArray();
+            double source = pcm.Length / 2.0 / 24000;
+            inputsRun++;
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{label}: {text.Split(' ').Length} words, source {source:F3} s");
+            string? wavHeard = null;
+            foreach (string format in formats)
+            {
+                foreach (bool streamed in new[] { false, true })
+                {
+                    using SpeechEncoder enc = SpeechEncoder.Create(format, streamed ? null : pcm.Length)!;
+                    using var file = new MemoryStream();
+                    int early = 0;
+                    for (int at = 0; at < pcm.Length; at += streamed ? 1999 : pcm.Length)
+                    {
+                        enc.Write(pcm.AsSpan(at, Math.Min(streamed ? 1999 : pcm.Length, pcm.Length - at)));
+                        while (enc.TryTake(out byte[] part))
+                        {
+                            early += part.Length;
+                            file.Write(part);
+                        }
+                    }
+
+                    enc.Finish();
+                    while (enc.TryTake(out byte[] part))
+                    {
+                        file.Write(part);
+                    }
+
+                    string path = Path.Combine(dir, $"{index}-{(streamed ? "s" : "w")}.{format}");
+                    File.WriteAllBytes(path, file.ToArray());
+                    (string container, string codec, int rate) = Probe(path);
+                    double decoded = DecodedSeconds(path, rate, out string err);
+                    double delta = Math.Abs(decoded - source) * 1000;
+                    maxDelta[format] = Math.Max(maxDelta[format], delta);
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"  {format,-5} {(streamed ? "streamed" : "whole   ")} {container}/{codec}/{rate} bytes={file.Length} decoded={decoded:F3} s delta={delta:F1} ms ffmpegErrors={(err.Length == 0 ? "none" : "YES")} producedBeforeFinish={early}");
+                    if (streamed)
+                    {
+                        continue;
+                    }
+
+                    // Listening check on the whole file. The transcription endpoint takes ogg, flac, wav and m4a; bare ADTS is wrapped as m4a by a copy.
+                    string sendPath = path;
+                    string type = format switch { "wav" => "audio/wav", "mp3" => "audio/mpeg", "flac" => "audio/flac", "opus" => "audio/ogg", _ => "audio/mp4" };
+                    if (format == "aac")
+                    {
+                        sendPath = path + ".m4a";
+                        Run("ffmpeg", ["-v", "error", "-y", "-i", path, "-c", "copy", sendPath]);
+                    }
+
+                    TranscriptionResponse heard = await provider.TranscribeAsync(new TranscriptionRequest { Model = "gpt-4o-mini-transcribe", Audio = File.ReadAllBytes(sendPath), ContentType = type, FileName = format == "opus" ? "audio.ogg" : Path.GetFileName(sendPath) });
+                    wavHeard ??= heard.Text;
+                    bool eqWav = OpenAIMedia.SameWords(wavHeard, heard.Text);
+                    bool eqInput = OpenAIMedia.SameWords(text, heard.Text);
+                    sameAsWav[format] += eqWav ? 1 : 0;
+                    sameAsInput[format] += eqInput ? 1 : 0;
+                    sb.AppendLine($"        listening: same as wav={(eqWav ? "yes" : "NO")} same as input={(eqInput ? "yes" : "no")}{(eqWav && eqInput ? "" : " heard: " + heard.Text)}");
+                }
+            }
+        }
+
+        foreach (string f in formats)
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{f}: transcript equals the wav's in {sameAsWav[f]} of {inputsRun}, equals the input in {sameAsInput[f]} of {inputsRun}; largest decoded-length difference {maxDelta[f]:F1} ms");
+        }
+
+        Directory.Delete(dir, true);
+        File.WriteAllText(report, sb.ToString(), new UTF8Encoding(false));
+        Console.WriteLine(string.Join(Environment.NewLine, sb.ToString().Split(Environment.NewLine).Where(l => l.Contains("transcript equals"))));
+        return 0;
+    }
+
+    private static (string Container, string Codec, int Rate) Probe(string path)
+    {
+        (_, string json) = Run("ffprobe", ["-v", "error", "-show_entries", "format=format_name:stream=codec_name,sample_rate", "-of", "json", path]);
+        System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        return (root["format"]!["format_name"]!.GetValue<string>(), root["streams"]![0]!["codec_name"]!.GetValue<string>(), int.Parse(root["streams"]![0]!["sample_rate"]!.GetValue<string>(), CultureInfo.InvariantCulture));
+    }
+
+    private static double DecodedSeconds(string path, int rate, out string errors)
+    {
+        string raw = path + ".raw";
+        (_, errors) = Run("ffmpeg", ["-v", "error", "-y", "-i", path, "-f", "s16le", "-ac", "1", raw], stderr: true);
+        double seconds = new FileInfo(raw).Length / 2.0 / rate;
+        File.Delete(raw);
+        return seconds;
+    }
+
+    private static (int Exit, string Output) Run(string tool, string[] args, bool stderr = false)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo(tool) { RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (string a in args)
+        {
+            info.ArgumentList.Add(a);
+        }
+
+        using System.Diagnostics.Process p = System.Diagnostics.Process.Start(info)!;
+        string output = p.StandardOutput.ReadToEnd();
+        string err = p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        return (p.ExitCode, stderr ? err : output);
     }
 
     private static OpenAIProvider Provider(string key, RealtimeConnector? connector) =>

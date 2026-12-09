@@ -44,6 +44,7 @@ ok &= await OneLlm.AotSmoke.DeploymentsExercise.RunAsync();
 
 ok &= OneLlm.AotSmoke.ToolExercise.Run() == 0;
 ok &= OneLlm.AotSmoke.MediaExercise.Run() == 0;
+ok &= OneLlm.AotSmoke.SpeechEncodeExercise.Run() == 0;
 ok &= await OneLlm.AotSmoke.BuiltinsExercise.RunAsync();
 ok &= await OneLlm.AotSmoke.AgentExercise.RunAsync();
 ok &= await OneLlm.AotSmoke.DeciderExercise.RunAsync();

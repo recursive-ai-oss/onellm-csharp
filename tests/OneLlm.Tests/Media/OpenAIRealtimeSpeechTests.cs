@@ -72,7 +72,7 @@ public class OpenAIRealtimeSpeechTests
         var replay = new Replay(fixture);
         SpeechResponse r = await replay.Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "Your appointment is on Tuesday at 4:30 pm.", Format = "pcm" });
         Assert.Equal(RecordedAudio(fixture), r.Audio.ToArray());
-        Assert.Equal("audio/L16;rate=24000", r.ContentType);
+        Assert.Equal("audio/pcm", r.ContentType);
         Assert.Empty(r.Warnings);
         Assert.Equal("Your appointment is on Tuesday at 4:30 pm.", r.Transcript);
         // The response reported 96 input tokens (64 of them cached text) and 107 output tokens (57 audio, so 50 text):
@@ -212,18 +212,61 @@ public class OpenAIRealtimeSpeechTests
         Assert.False(OpenAIMedia.SameWords("Call 555-0142", "Call five five five"));
     }
 
-    [Theory]
-    [InlineData("mp3")]
-    [InlineData("opus")]
-    [InlineData("aac")]
-    [InlineData("flac")]
-    public async Task Formats_the_transport_cannot_produce_are_refused_naming_the_ones_that_work(string format)
+    [Fact]
+    public async Task A_name_that_is_not_a_speech_format_is_refused_naming_the_ones_that_work()
     {
         var replay = new Replay();
-        UnsupportedParameterException e = await Assert.ThrowsAsync<UnsupportedParameterException>(() => replay.Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "hi", Format = format }));
+        UnsupportedParameterException e = await Assert.ThrowsAsync<UnsupportedParameterException>(() => replay.Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "hi", Format = "ogg" }));
         Assert.Equal("format", e.Parameter);
-        Assert.Contains("wav, pcm, pcmu, pcma", e.Message, StringComparison.Ordinal);
+        Assert.Contains(SpeechEncoder.WorkingFormats, e.Message, StringComparison.Ordinal);
         Assert.Equal(0, replay.Connections);
+    }
+
+    [Fact]
+    public async Task Without_a_format_the_default_is_mp3_as_for_the_speech_endpoint()
+    {
+        var replay = new Replay(Fixture("wav"), Fixture("wav"));
+        var request = new SpeechRequest { Model = Model, Input = "The package arrives tomorrow morning.", Voice = "marin" };
+        SpeechResponse r = await replay.Provider().SynthesizeAsync(request);
+        Assert.Equal("audio/mpeg", r.ContentType);
+        Assert.Equal(r.Audio.ToArray(), (await replay.Provider().SynthesizeAsync(request with { Format = "mp3" })).Audio.ToArray());
+        await using SpeechAudio streamed = await new Replay(Fixture("wav")).Provider().StreamSynthesisAsync(request);
+        Assert.Equal("audio/mpeg", streamed.ContentType);
+    }
+
+    [Theory]
+    [InlineData("mp3", "audio/mpeg", "\u00ff")]
+    [InlineData("wav", "audio/wav", "RIFF")]
+    [InlineData("pcm", "audio/pcm", null)]
+    [InlineData("flac", "audio/flac", "fLaC")]
+    [InlineData("opus", "audio/opus", "OggS")]
+    [InlineData("aac", "audio/aac", "\u00ff")]
+    public async Task Every_speech_format_is_encoded_from_the_recorded_pcm_whole_and_streamed(string format, string contentType, string? magic)
+    {
+        RecordedSocketFixture fixture = Fixture("wav");
+        var whole = await new Replay(fixture).Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "The package arrives tomorrow morning.", Voice = "marin", Format = format });
+        Assert.Equal(contentType, whole.ContentType);
+        Assert.NotEmpty(whole.Audio.ToArray());
+        if (magic is not null)
+        {
+            Assert.Equal(magic[0], (char)whole.Audio.Span[0]);
+            if (magic.Length == 4)
+            {
+                Assert.Equal(magic, Encoding.ASCII.GetString(whole.Audio.Span[..4]));
+            }
+        }
+
+        await using SpeechAudio audio = await new Replay(Fixture("wav")).Provider().StreamSynthesisAsync(new SpeechRequest { Model = Model, Input = "The package arrives tomorrow morning.", Voice = "marin", Format = format });
+        Assert.Equal(contentType, audio.ContentType);
+        using var ms = new MemoryStream();
+        await audio.Audio.CopyToAsync(ms);
+        Assert.NotEmpty(ms.ToArray());
+        Assert.NotNull(audio.Completion);
+        // Both took the same recorded PCM, so a format with no timing or checksum differences gives the same bytes.
+        if (format is "pcm" or "aac" or "opus")
+        {
+            Assert.Equal(whole.Audio.ToArray(), ms.ToArray());
+        }
     }
 
     [Fact]

@@ -1,12 +1,12 @@
 # OneLLM
 
-**LLM inference and agent runtime for .NET.** One message model and one set of calls over Anthropic, OpenAI and Gemini (first-party and on Azure, Bedrock and Vertex) and OpenAI-compatible servers. A layered model catalog prices every call in `decimal` line items. Agents, scripts and deciders are files you can read, run, persist, fork and resume. The core depends on the base class library, OneYaml and OneImage only, and is trim and NativeAOT safe on its main paths.
+**LLM inference and agent runtime for .NET.** One message model and one set of calls over Anthropic, OpenAI and Gemini (first-party and on Azure, Bedrock and Vertex) and OpenAI-compatible servers. A layered model catalog prices every call in `decimal` line items. Agents, scripts and deciders are files you can read, run, persist, fork and resume. The core depends on the base class library, OneYaml, OneImage and OneAudio only, and is trim and NativeAOT safe on its main paths.
 
 NuGet: `RecursiveAI.OneLlm` (namespace `OneLlm`). Requires .NET 10.
 
 > OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 
-> **Upgrade to 1.0.2:** OpenAI shuts down `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on 2027-01-06. From 1.0.2, OpenAI speech uses their replacement, `gpt-realtime-2.1-mini`, over the Realtime API; see [media](docs/media.md#speech). In 1.0.0, hooks on `Runtime.Hooks` ran only in agent runs and `Runtime.SpendCap` was read once, at the first call; both are fixed from 1.0.1. See the [changelog](CHANGELOG.md).
+> **Upgrade to 1.0.3:** 1.0.2 moved OpenAI speech to `gpt-realtime-2.1-mini` and refused its `mp3`, `opus`, `aac` and `flac` formats; 1.0.3 restores mp3, opus, aac and flac, encoded in the library with the formats and media types of `/v1/audio/speech` (mp3 is the default again). OpenAI shuts down `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on 2027-01-06. From 1.0.2, OpenAI speech uses their replacement, `gpt-realtime-2.1-mini`, over the Realtime API; see [media](docs/media.md#speech). In 1.0.0, hooks on `Runtime.Hooks` ran only in agent runs and `Runtime.SpendCap` was read once, at the first call; both are fixed from 1.0.1. See the [changelog](CHANGELOG.md).
 
 ## What it is
 
@@ -76,7 +76,7 @@ All packages share one version.
 
 | Package | Adds | Depends on |
 |---|---|---|
-| `RecursiveAI.OneLlm` | message model, catalog and pricing, providers and deployments, templating, runtime, agents, tools and generators, deciders, file and memory stores, JSONL and event sinks, OpenTelemetry | BCL, OneYaml, OneImage |
+| `RecursiveAI.OneLlm` | message model, catalog and pricing, providers and deployments, templating, runtime, agents, tools and generators, deciders, file and memory stores, JSONL and event sinks, OpenTelemetry | BCL, OneYaml, OneImage, OneAudio |
 | `RecursiveAI.OneLlm.Web` | `fetch_webpage_markdown` | core, OneHtml |
 | `RecursiveAI.OneLlm.JavaScript` | JavaScript tools, hooks and decider logic in a sandbox, and `run_javascript` | core, OneEcma |
 | `RecursiveAI.OneLlm.Extensions.AI` | OneLLM models as `IChatClient` and friends; any `IChatClient` as a provider; `AIFunction` and `ITool` both ways | core, Microsoft.Extensions.AI.Abstractions |

@@ -16,7 +16,7 @@ internal static class SpeechEncodeExercise
             BitConverter.TryWriteBytes(pcm.AsSpan(i * 2), (short)(8000 * Math.Sin(2 * Math.PI * 220 * i / 24000)));
         }
 
-        foreach ((string format, string marker) in new[] { ("wav", "RIFF"), ("flac", "fLaC"), ("opus", "OggS"), ("aac", "\u00ff"), ("pcm", "") })
+        foreach ((string format, string marker) in new[] { ("mp3", "\u00ff"), ("wav", "RIFF"), ("flac", "fLaC"), ("opus", "OggS"), ("aac", "\u00ff"), ("pcm", "") })
         {
             using SpeechEncoder encoder = SpeechEncoder.Create(format, pcm.Length)!;
             encoder.Write(pcm);

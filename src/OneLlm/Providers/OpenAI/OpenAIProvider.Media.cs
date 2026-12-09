@@ -32,9 +32,8 @@ public sealed partial class OpenAIProvider : IImageProvider, IImageStreamingProv
     /// per-character models have a cost, and the response carries a <c>model_deprecated</c> warning naming the shutdown date and the replacement.
     /// <c>gpt-realtime-2.1-mini</c> and the other models whose catalog entry says <c>speechTransport: realtime</c> are not served there; they speak over
     /// the Realtime API's WebSocket: the session is audio-only and the text is read as written. The formats are the ones <c>/audio/speech</c> offers,
-    /// <c>wav</c>, <c>pcm</c>, <c>flac</c>, <c>opus</c> (Ogg Opus) and <c>aac</c> (ADTS), made here from the 24 kHz PCM the API outputs, with the same media
-    /// types, and <c>pcmu</c> and <c>pcma</c> (G.711, 8 kHz) as the API makes them. <c>mp3</c> is refused until the audio codec library has an MP3 encoder, and
-    /// the default is <c>wav</c> until then (<c>mp3</c> afterwards, as for <c>/audio/speech</c>). The usage the response reports is priced, a
+    /// <c>mp3</c> (the default, as for <c>/audio/speech</c>: 24 kHz mono, 128 kbit/s), <c>wav</c>, <c>pcm</c>, <c>flac</c>, <c>opus</c> (Ogg Opus) and <c>aac</c> (ADTS), made here from the 24 kHz PCM the API outputs, with the same media
+    /// types, and <c>pcmu</c> and <c>pcma</c> (G.711, 8 kHz) as the API makes them. The usage the response reports is priced, a
     /// <c>transcript_mismatch</c> warning says when the model's own transcript differs from the input, and the transcript is on the response.
     /// </summary>
     /// <param name="request">The request. <see cref="SpeechRequest.Speakers"/> is not supported. On the Realtime transport <see cref="SpeechRequest.Speed"/> must be from 0.25 to 1.5,
@@ -42,7 +41,7 @@ public sealed partial class OpenAIProvider : IImageProvider, IImageStreamingProv
     /// <param name="cancellationToken">Cancels the call; a Realtime connection is closed.</param>
     /// <returns>The audio.</returns>
     /// <exception cref="ArgumentException">The request is missing its model or text, or asks for several speakers.</exception>
-    /// <exception cref="Catalog.UnsupportedParameterException">A Realtime model was asked for mp3 (not yet available), or for a speed or voice it cannot produce, or on a deployment other than the direct API.</exception>
+    /// <exception cref="Catalog.UnsupportedParameterException">A Realtime model was asked for a format that is not a speech format, or for a speed or voice it cannot produce, or on a deployment other than the direct API.</exception>
     /// <exception cref="ProviderException">The API failed.</exception>
     public Task<SpeechResponse> SynthesizeAsync(SpeechRequest request, CancellationToken cancellationToken = default) =>
         _media.SynthesizeAsync(request, cancellationToken);

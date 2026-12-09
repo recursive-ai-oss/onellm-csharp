@@ -425,7 +425,7 @@ internal sealed class OpenAIMedia(OpenAIWire wire, ModelCatalog? catalog, TimePr
         return result;
     }
 
-    // Refuses, before anything is sent, what the Realtime transport cannot do: a format with no encoder (mp3, for now), a speed outside its range,
+    // Refuses, before anything is sent, what the Realtime transport cannot do: a format that is not a speech format, a speed outside its range,
     // a voice it does not offer, several speakers. Nothing is converted or replaced silently.
     private (RealtimeFormat Format, string Voice) CheckRealtimeRequest(SpeechRequest request)
     {

@@ -6,7 +6,7 @@ NuGet: `RecursiveAI.OneLlm` (namespace `OneLlm`). Requires .NET 10.
 
 > OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 
-> **Upgrade to 1.0.3:** 1.0.2 moved OpenAI speech to `gpt-realtime-2.1-mini` and refused its `mp3`, `opus`, `aac` and `flac` formats; 1.0.3 restores opus, aac and flac, encoded in the library with the formats and media types of `/v1/audio/speech`. `mp3` stays refused (the default format is `wav`) until an MP3 encoder is available. OpenAI shuts down `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on 2027-01-06. From 1.0.2, OpenAI speech uses their replacement, `gpt-realtime-2.1-mini`, over the Realtime API; see [media](docs/media.md#speech). In 1.0.0, hooks on `Runtime.Hooks` ran only in agent runs and `Runtime.SpendCap` was read once, at the first call; both are fixed from 1.0.1. See the [changelog](CHANGELOG.md).
+> **Upgrade to 1.0.3:** 1.0.2 moved OpenAI speech to `gpt-realtime-2.1-mini` and refused its `mp3`, `opus`, `aac` and `flac` formats; 1.0.3 restores mp3, opus, aac and flac, encoded in the library with the formats and media types of `/v1/audio/speech` (mp3 is the default again). OpenAI shuts down `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on 2027-01-06. From 1.0.2, OpenAI speech uses their replacement, `gpt-realtime-2.1-mini`, over the Realtime API; see [media](docs/media.md#speech). In 1.0.0, hooks on `Runtime.Hooks` ran only in agent runs and `Runtime.SpendCap` was read once, at the first call; both are fixed from 1.0.1. See the [changelog](CHANGELOG.md).
 
 ## What it is
 

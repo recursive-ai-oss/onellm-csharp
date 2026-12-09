@@ -181,7 +181,7 @@ public static class Entry
         var sb = new StringBuilder();
         string dir = Path.Combine(Path.GetTempPath(), "onellm-formats-" + Environment.ProcessId);
         Directory.CreateDirectory(dir);
-        string[] formats = ["wav", "flac", "opus", "aac"];
+        string[] formats = ["wav", "mp3", "flac", "opus", "aac"];
         var sameAsWav = formats.ToDictionary(f => f, _ => 0);
         var sameAsInput = formats.ToDictionary(f => f, _ => 0);
         var maxDelta = formats.ToDictionary(f => f, _ => 0.0);
@@ -232,7 +232,7 @@ public static class Entry
 
                     // Listening check on the whole file. The transcription endpoint takes ogg, flac, wav and m4a; bare ADTS is wrapped as m4a by a copy.
                     string sendPath = path;
-                    string type = format switch { "wav" => "audio/wav", "flac" => "audio/flac", "opus" => "audio/ogg", _ => "audio/mp4" };
+                    string type = format switch { "wav" => "audio/wav", "mp3" => "audio/mpeg", "flac" => "audio/flac", "opus" => "audio/ogg", _ => "audio/mp4" };
                     if (format == "aac")
                     {
                         sendPath = path + ".m4a";

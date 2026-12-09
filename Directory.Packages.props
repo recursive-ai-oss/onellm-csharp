@@ -6,7 +6,7 @@
   <ItemGroup>
     <PackageVersion Include="OneYaml" Version="1.2.1" />
     <PackageVersion Include="RecursiveAI.OneImage" Version="1.10.4" />
-    <PackageVersion Include="RecursiveAI.OneAudio" Version="1.8.0" />
+    <PackageVersion Include="RecursiveAI.OneAudio" Version="1.9.0" />
     <PackageVersion Include="RecursiveAI.OneHtml" Version="1.5.1" />
     <PackageVersion Include="RecursiveAI.OneEcma" Version="1.1.1" />
   </ItemGroup>

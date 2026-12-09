@@ -2,17 +2,16 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
-## [1.0.3] - unreleased
+## [1.0.3] - 2026-12-08
 
 ### Fixed
 
-- Speech with `gpt-realtime-2.1-mini` restores the mp3, opus, aac and flac formats that 1.0.2 refused, encoded in the library; formats and content types match `/v1/audio/speech`. `wav`, `pcm`, `flac`, `opus` (Ogg Opus) and `aac` (ADTS) are made from the Realtime API's 24 kHz PCM and streamed frame by frame; `pcmu` and `pcma` stay as additions. See [media](docs/media.md#speech).
-- `mp3` is still refused for this model, with an error that names the formats that work, until the audio codec library has an MP3 encoder; until then the default format is `wav` (`mp3` after, as for `/v1/audio/speech`). This note goes when mp3 lands.
+- Speech with `gpt-realtime-2.1-mini` restores the mp3, opus, aac and flac formats that 1.0.2 refused, encoded in the library; formats and content types match `/v1/audio/speech`. `mp3` (24 kHz mono, 128 kbit/s, the default again), `wav`, `pcm`, `flac`, `opus` (Ogg Opus) and `aac` (ADTS) are made from the Realtime API's 24 kHz PCM and streamed frame by frame; `pcmu` and `pcma` stay as additions. See [media](docs/media.md#speech).
 - The `pcm` format is returned as `audio/pcm`, the media type `/v1/audio/speech` sends, where 1.0.2 returned `audio/L16;rate=24000` for this model.
 
 ### Dependencies
 
-- The core package now references `RecursiveAI.OneAudio` 1.8.0 (BCL-only, trim- and AOT-safe) to encode speech.
+- The core package now references `RecursiveAI.OneAudio` 1.9.0 (BCL-only, trim- and AOT-safe) to encode speech.
 
 ## [1.0.2] - 2026-12-08
 

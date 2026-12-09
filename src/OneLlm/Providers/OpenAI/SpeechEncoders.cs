@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using OneAudio;
 using OneAudio.Aac;
 using OneAudio.Flac;
+using OneAudio.Mp3;
 using OneAudio.Opus;
 
 namespace OneLlm.Providers.OpenAI;
@@ -88,25 +89,19 @@ internal abstract class SpeechEncoder : IDisposable
 
     // ---- the seam for formats the codec library does not have yet ----
 
-    /// <summary>
-    /// True once an MP3 encoder is wired into <see cref="Create"/>. The default format is mp3 when it is, as it is for <c>/audio/speech</c>, and wav
-    /// until then.
-    /// </summary>
-    public static bool Mp3Available => false;
+    public const string WorkingFormats = "mp3, wav, pcm, flac, opus, aac, pcmu, pcma";
 
-    public const string WorkingFormats = "wav, pcm, flac, opus, aac, pcmu, pcma";
-
-    /// <summary>The format used when the request names none.</summary>
-    public static string DefaultFormat => Mp3Available ? "mp3" : "wav";
+    /// <summary>The format used when the request names none: mp3, as for <c>/audio/speech</c>.</summary>
+    public static string DefaultFormat => "mp3";
 
     /// <summary>True when the format is produced from the server's 24 kHz PCM by a local encoder (the server itself makes pcmu and pcma).</summary>
     public static bool IsLocalFormat(string format) => format is "wav" or "pcm" or "flac" or "opus" or "aac" or "mp3";
 
     /// <summary>True when <see cref="Create"/> has an encoder for the format.</summary>
-    public static bool HasEncoder(string format) => format is "wav" or "pcm" or "flac" or "opus" or "aac";
+    public static bool HasEncoder(string format) => format is "mp3" or "wav" or "pcm" or "flac" or "opus" or "aac";
 
     /// <summary>
-    /// Makes the encoder for a format, or null when there is none (mp3, until the codec library has an MP3 encoder: add its class and a case here).
+    /// Makes the encoder for a format, or null when there is none. A new format is a class and a case here.
     /// </summary>
     /// <param name="format">The lower-case format name.</param>
     /// <param name="totalPcmBytes">The whole input length when it is known up front (a call that is not streamed), else null. It lets wav and flac write
@@ -118,6 +113,7 @@ internal abstract class SpeechEncoder : IDisposable
         "flac" => new FlacSpeechEncoder(totalPcmBytes is not null),
         "opus" => new OpusSpeechEncoder(),
         "aac" => new AacSpeechEncoder(),
+        "mp3" => new Mp3SpeechEncoder(totalPcmBytes is not null),
         _ => null,
     };
 }
@@ -362,6 +358,73 @@ internal sealed class AacSpeechEncoder : SpeechEncoder
         while (_encoder.TryReadPacket(out AacPacket packet))
         {
             Emit(packet.Data.ToArray());
+        }
+    }
+}
+
+/// <summary>
+/// MP3 (MPEG-2 Layer III) at 24 kHz mono, 128 kbit/s constant bit rate, the stream <c>/audio/speech</c> sends for mp3 (observed from the API). A stream
+/// is frames only: the Info header that lets players cut the encoder delay and padding comes first in a file and is known only at the end, so a
+/// whole file is written header-last and a stream has none.
+/// </summary>
+internal sealed class Mp3SpeechEncoder : SpeechEncoder
+{
+    private readonly Mp3Encoder _encoder = new(SampleRate, 1, new Mp3EncoderSettings { Bitrate = 128000, RateControl = Mp3RateControl.Cbr });
+    private readonly List<byte[]>? _held;
+
+    public Mp3SpeechEncoder(bool whole)
+    {
+        if (whole)
+        {
+            _held = [];
+        }
+    }
+
+    public override string ContentType => "audio/mpeg";
+
+    protected override void Encode(ReadOnlySpan<short> samples)
+    {
+        ReadOnlySpan<float> rest = ToFloat(samples);
+        while (!rest.IsEmpty)
+        {
+            int taken = _encoder.Write(rest);
+            rest = rest[taken..];
+            Drain();
+        }
+    }
+
+    public override void Finish()
+    {
+        _encoder.Finish();
+        Drain();
+        if (_held is not null)
+        {
+            // With no input there are no frames and no Info frame to write.
+            if (_held.Count > 0)
+            {
+                Emit(_encoder.CreateInfoFrame());
+            }
+
+            foreach (byte[] frame in _held)
+            {
+                Emit(frame);
+            }
+        }
+    }
+
+    private void Drain()
+    {
+        while (_encoder.TryReadFrame(out Mp3Packet frame))
+        {
+            byte[] bytes = frame.Data.ToArray();
+            if (_held is not null)
+            {
+                _held.Add(bytes);
+            }
+            else
+            {
+                Emit(bytes);
+            }
         }
     }
 }

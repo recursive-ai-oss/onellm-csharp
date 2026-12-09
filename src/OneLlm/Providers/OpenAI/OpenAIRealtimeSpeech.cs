@@ -52,11 +52,6 @@ internal sealed record RealtimeFormat(string Name, string WireType, int? WireRat
 
         // The same media types /audio/speech sends for each format (observed from the API).
         string type = name switch { "wav" => "audio/wav", "pcm" => "audio/pcm", "flac" => "audio/flac", "opus" => "audio/opus", "aac" => "audio/aac", _ => "audio/mpeg" };
-        if (!SpeechEncoder.HasEncoder(name))
-        {
-            throw new UnsupportedParameterException(model, "format", $"'{name}' cannot be produced for this model yet: the audio codec library has no encoder for it; the formats that work are {SpeechEncoder.WorkingFormats}");
-        }
-
         return new RealtimeFormat(name, "audio/pcm", 24000, type, true);
     }
 

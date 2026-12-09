@@ -65,20 +65,19 @@ response has a `transcript_mismatch` warning; a missing transcript gives `transc
 instruction-like sentence, punctuation, a non-English line) the transcript matched in 12 of 12 on the last wording of the instructions; an earlier wording
 read one "read it twice" input twice and the warning caught it. The transcript is the model's report, not a measurement of the audio.
 
-**Formats.** The formats of `/audio/speech`, with the media types it sends (observed from the API with `tts-1`): `wav` (`audio/wav`), `pcm` (`audio/pcm`),
-`flac` (`audio/flac`), `opus` (`audio/opus`) and `aac` (`audio/aac`), plus `pcmu` and `pcma` (G.711, 8 kHz) as additions. The Realtime API outputs 24 kHz
+**Formats.** The formats of `/audio/speech`, with the media types it sends (observed from the API with `tts-1`): `mp3` (`audio/mpeg`, the default), `wav`
+(`audio/wav`), `pcm` (`audio/pcm`), `flac` (`audio/flac`), `opus` (`audio/opus`) and `aac` (`audio/aac`), plus `pcmu` and `pcma` (G.711, 8 kHz) as additions. The Realtime API outputs 24 kHz
 mono 16-bit PCM and G.711 only, so OneLLM encodes the rest from the PCM with `RecursiveAI.OneAudio`, which is BCL-only and AOT-safe. The containers are the
-ones `/audio/speech` returned: `wav` is RIFF PCM at 24 kHz, `flac` a native FLAC file at 24 kHz, `opus` Ogg Opus (decoded at 48 kHz; the encoder resamples),
+ones `/audio/speech` returned: `mp3` is MPEG-2 Layer III at 24 kHz mono, 128 kbit/s constant bit rate, `wav` is RIFF PCM at 24 kHz, `flac` a native FLAC file at 24 kHz, `opus` Ogg Opus (decoded at 48 kHz; the encoder resamples),
 `aac` AAC-LC in ADTS at 24 kHz, mono.
 
-- **`mp3` is not available for this model yet.** The codec library has no MP3 encoder. A request for it is refused with `UnsupportedParameterException`, which
-  names the formats that work, and nothing is substituted. When the encoder ships it is one more case in the library's format table. Until then the
-  default format (no `Format` set) is `wav`; after, it is `mp3`, as for `/audio/speech`.
 - **Streaming.** `StreamSynthesisAsync` encodes as the PCM arrives and yields each frame or page when the encoder has it: `wav` (header first, sizes saying
-  "until the end"), `opus` (Ogg pages), `aac` (ADTS frames) and `flac` (frames). A streamed `flac` starts with a STREAMINFO block that does not know the length
+  "until the end"), `mp3` (frames, with no Info header, which a player uses to cut the encoder delay and is known only at the end), `opus` (Ogg pages), `aac` (ADTS frames) and `flac` (frames). A streamed `flac` starts with a STREAMINFO block that does not know the length
   or the checksum (the format allows this); a non-streamed call writes it last, so it carries both.
 - **Length.** `wav`, `flac` and `opus` decode to exactly the length of the speech. `aac` in ADTS has no edit list to hide the encoder's priming (1024 samples,
-  43 ms) and end padding (0 to 1023 samples), so a decoder returns 43 to 85 ms more than was spoken, as with any ADTS AAC stream.
+  43 ms) and end padding (0 to 1023 samples), so a decoder returns 43 to 85 ms more than was spoken, as with any ADTS AAC stream. A whole `mp3` carries an Info header that gapless decoders use to cut the
+  encoder delay and padding, so it decodes to the length spoken; a streamed `mp3` has none and decodes to about 1,100 samples (46 ms) more at the start plus up to
+  one 576-sample frame (24 ms) of padding at the end.
 
 **Voice and speed.** The voices are the model's `voices` property: `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`, `shimmer`, `verse`, `marin` and
 `cedar` (the default is `alloy`; OpenAI recommends `marin` or `cedar` for quality). The `tts-1` voices that are not on that list (`nova`, `onyx`, `fable`) are

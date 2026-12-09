@@ -213,27 +213,29 @@ public class OpenAIRealtimeSpeechTests
     }
 
     [Fact]
-    public async Task Mp3_is_refused_naming_the_formats_that_work_until_the_codec_library_has_an_encoder()
+    public async Task A_name_that_is_not_a_speech_format_is_refused_naming_the_ones_that_work()
     {
         var replay = new Replay();
-        UnsupportedParameterException e = await Assert.ThrowsAsync<UnsupportedParameterException>(() => replay.Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "hi", Format = "mp3" }));
+        UnsupportedParameterException e = await Assert.ThrowsAsync<UnsupportedParameterException>(() => replay.Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "hi", Format = "ogg" }));
         Assert.Equal("format", e.Parameter);
         Assert.Contains(SpeechEncoder.WorkingFormats, e.Message, StringComparison.Ordinal);
         Assert.Equal(0, replay.Connections);
-        UnsupportedParameterException other = await Assert.ThrowsAsync<UnsupportedParameterException>(() => replay.Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "hi", Format = "ogg" }));
-        Assert.Equal("format", other.Parameter);
     }
 
     [Fact]
-    public async Task Without_a_format_the_default_is_the_one_the_encoders_allow()
+    public async Task Without_a_format_the_default_is_mp3_as_for_the_speech_endpoint()
     {
-        var replay = new Replay(Fixture("wav"));
-        SpeechResponse r = await replay.Provider().SynthesizeAsync(new SpeechRequest { Model = Model, Input = "The package arrives tomorrow morning.", Voice = "marin" });
-        // mp3 once an MP3 encoder is wired in, as for /audio/speech; wav until then.
-        Assert.Equal(SpeechEncoder.Mp3Available ? "audio/mpeg" : "audio/wav", r.ContentType);
+        var replay = new Replay(Fixture("wav"), Fixture("wav"));
+        var request = new SpeechRequest { Model = Model, Input = "The package arrives tomorrow morning.", Voice = "marin" };
+        SpeechResponse r = await replay.Provider().SynthesizeAsync(request);
+        Assert.Equal("audio/mpeg", r.ContentType);
+        Assert.Equal(r.Audio.ToArray(), (await replay.Provider().SynthesizeAsync(request with { Format = "mp3" })).Audio.ToArray());
+        await using SpeechAudio streamed = await new Replay(Fixture("wav")).Provider().StreamSynthesisAsync(request);
+        Assert.Equal("audio/mpeg", streamed.ContentType);
     }
 
     [Theory]
+    [InlineData("mp3", "audio/mpeg", "\u00ff")]
     [InlineData("wav", "audio/wav", "RIFF")]
     [InlineData("pcm", "audio/pcm", null)]
     [InlineData("flac", "audio/flac", "fLaC")]

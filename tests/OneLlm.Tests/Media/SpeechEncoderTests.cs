@@ -20,6 +20,8 @@ public class SpeechEncoderTests
     // the decoded stream is longer by 43 to 85 ms.
     public static TheoryData<string, string, string, int, int, bool> Cases() => new()
     {
+        { "mp3", "mp3", "mp3", 24000, 1, false },
+        { "mp3", "mp3", "mp3", 24000, 100, true },
         { "wav", "wav", "pcm_s16le", 24000, 1, false },
         { "wav", "wav", "pcm_s16le", 24000, 1, true },
         { "flac", "flac", "flac", 24000, 1, false },
@@ -177,10 +179,16 @@ public class SpeechEncoderTests
     }
 
     [Fact]
-    public void Mp3_has_no_encoder_yet()
+    public void Mp3_is_the_default_and_every_format_has_an_encoder()
     {
-        Assert.False(SpeechEncoder.HasEncoder("mp3"));
-        Assert.Null(SpeechEncoder.Create("mp3", null));
-        Assert.Equal(SpeechEncoder.Mp3Available ? "mp3" : "wav", SpeechEncoder.DefaultFormat);
+        Assert.Equal("mp3", SpeechEncoder.DefaultFormat);
+        foreach (string format in new[] { "mp3", "wav", "pcm", "flac", "opus", "aac" })
+        {
+            Assert.True(SpeechEncoder.HasEncoder(format), format);
+            using SpeechEncoder? encoder = SpeechEncoder.Create(format, null);
+            Assert.NotNull(encoder);
+        }
+
+        Assert.Equal("audio/mpeg", SpeechEncoder.Create("mp3", null)!.ContentType);
     }
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The C# snippets in README.md and docs/getting-started.md, compiled so they cannot drift from the API. It is built, never run. -->
+  <!-- The C# snippets in README.md, PACKAGE.md and docs/getting-started.md, compiled so they cannot drift from the API. It is built, never run. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <RootNamespace>$(LibName).Samples.DocSnippets</RootNamespace>

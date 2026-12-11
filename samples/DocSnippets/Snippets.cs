@@ -31,22 +31,18 @@ public static class Snippets
 {
     public static async Task ReadmeAsync(CancellationToken ct)
     {
-        // README: the happy path.
-        string s = await Llm.AskAsync("claude-sonnet", "Summarize this", Asset.File("brief.pdf"), ct);
-        Invoice inv = await Llm.AskAsync("gpt-6-luna", "Extract the invoice", Asset.File("scan.png"), AppJson.Default.Invoice, ct);
-        await foreach (string piece in Llm.StreamTextAsync("gemini-flash", "Write a haiku", ct))
-        {
-            Console.Write(piece);
-        }
+        // README and PACKAGE.md: one call shape for every provider; the model name picks it.
+        string answer = await Llm.AskAsync("claude-sonnet", "In one sentence, what is a monad?", ct);
+        Console.WriteLine(answer);
 
-        float[] v = await Llm.EmbedAsync("embedding-small", "reset my password", ct);
-        using ChatSession chat = Llm.Chat("claude-sonnet");
-        await chat.AskAsync("Name a prime.", ct);
-        await chat.AskAsync("And the next one?", ct);
+        // Every result carries its token usage and a decimal cost.
+        AskResult r = await Llm.GenerateAsync("gemini-flash", "Name three prime numbers.", [], ct);   // [] = no attachments
+        Console.WriteLine($"{r.Text} [{r.Usage?.InputTokens} in, {r.Usage?.OutputTokens} out, ${r.Cost.Total}]");
 
-        AskResult r = await Llm.GenerateAsync("gpt-6-luna", "Name three prime numbers.", [], ct);
-        Console.WriteLine($"{r.Text} [{r.Usage?.InputTokens} in, {r.Usage?.OutputTokens} out, {r.Cost.Total}]");
-        Console.WriteLine(s + inv.Customer + v.Length);
+        // An agent is a file; your C# methods are its tools (README: clerk.yaml).
+        Llm.Default.Tools.Add<DocketTools>();
+        AgentResult agent = await Llm.RunAgentAsync("clerk.yaml", new Dictionary<string, object?> { ["caseNo"] = "24-1234" }, ct);
+        Console.WriteLine($"{agent.StopReason}: {agent.Text} (${agent.Cost.Total})");
     }
 
     public static async Task GettingStartedAsync(CancellationToken ct)

@@ -1,6 +1,6 @@
 # RecursiveAI.OneLlm.Web
 
-**LLM inference and agent runtime for .NET**: web tools for OneLLM. Adds `fetch_webpage_markdown`, which downloads a page and returns it as markdown for a model, using OneHtml. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
+**OneLLM, LLM calls and agents for .NET**: web tools for OneLLM. Adds `fetch_webpage_markdown`, which downloads a page and returns it as markdown for a model, using OneHtml. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 
 ```csharp
 using OneLlm;

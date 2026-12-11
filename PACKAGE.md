@@ -1,26 +1,29 @@
 # RecursiveAI.OneLlm
 
-**LLM inference and agent runtime for .NET.** One message model and one set of calls over Anthropic, OpenAI and Gemini (first-party and on Azure, Bedrock and Vertex) and OpenAI-compatible servers; a layered model catalog that prices every call in `decimal` line items; and agents, scripts and deciders as files you can read, run, save and resume. The core depends on the base class library, OneYaml, OneImage and OneAudio only, and is trim and NativeAOT safe on its main paths. Requires .NET 10.
+**LLM calls and agents for .NET: one C# API over Anthropic, OpenAI, Gemini and any OpenAI-compatible server, with the cost of every call in `decimal` line items, and agents defined as files you can run, save and resume.** No vendor SDKs: each provider's own API (chat, streaming, tools, structured output, reasoning, caching, batch, embeddings, images, speech) is implemented on .NET itself, trim and NativeAOT safe on its main paths. Targets .NET 10.
 
-OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
+```sh
+dotnet add package RecursiveAI.OneLlm
+```
 
 ```csharp
 using OneLlm;
 
+// One call shape for every provider; the model name picks it.
 string answer = await Llm.AskAsync("claude-sonnet", "In one sentence, what is a monad?");
-AskResult r   = await Llm.GenerateAsync("gpt-6-luna", "Name three prime numbers.", []);
-Console.WriteLine($"{r.Text} costs {r.Cost.Total}");
+
+// Every result carries its token usage and a decimal cost.
+AskResult r = await Llm.GenerateAsync("gemini-flash", "Name three prime numbers.", []);   // [] = no attachments
+Console.WriteLine($"{r.Text} [{r.Usage?.InputTokens} in, {r.Usage?.OutputTokens} out, ${r.Cost.Total}]");
 ```
 
-Set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` for the provider you use.
+Set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` for the provider you use. Agents with C# tools, scripts, deciders, grants and stores: see the README.
 
-- [Getting started](https://github.com/recursive-ai-oss/onellm-csharp/blob/v1.0.3/docs/getting-started.md)
-- [The happy path and the runtime](https://github.com/recursive-ai-oss/onellm-csharp/blob/v1.0.3/docs/happy-path.md)
-- [Agents](https://github.com/recursive-ai-oss/onellm-csharp/blob/v1.0.3/docs/agents.md), [capabilities](https://github.com/recursive-ai-oss/onellm-csharp/blob/v1.0.3/docs/capabilities.md), [deciders](https://github.com/recursive-ai-oss/onellm-csharp/blob/v1.0.3/docs/deciders.md)
-- [Reads like](https://github.com/recursive-ai-oss/onellm-csharp/blob/v1.0.3/docs/reads-like.md): call-for-call tables from other .NET LLM libraries
+- README: https://github.com/recursive-ai-oss/onellm-csharp#readme
+- [Getting started](https://github.com/recursive-ai-oss/onellm-csharp/blob/main/docs/getting-started.md)
+- [Reads like](https://github.com/recursive-ai-oss/onellm-csharp/blob/main/docs/reads-like.md): call-for-call tables from Microsoft.Extensions.AI, Microsoft Agent Framework and the vendor SDKs
+- [Changelog](https://github.com/recursive-ai-oss/onellm-csharp/blob/main/CHANGELOG.md)
 
-Related packages: `RecursiveAI.OneLlm.Web`, `RecursiveAI.OneLlm.Extensions.AI`, `RecursiveAI.OneLlm.EntityFrameworkCore`, `RecursiveAI.OneLlm.OneLite`.
+Related packages: `RecursiveAI.OneLlm.Extensions.AI`, `RecursiveAI.OneLlm.Web`, `RecursiveAI.OneLlm.JavaScript`, `RecursiveAI.OneLlm.EntityFrameworkCore`, `RecursiveAI.OneLlm.OneLite`, and the `onellm` tool, `RecursiveAI.OneLlm.Cli`.
 
-Source, documentation and issues: https://github.com/recursive-ai-oss/onellm-csharp
-
-Licence: `MIT OR Apache-2.0`. Copyright (c) Recursive AI, LLC.
+Licensed under MIT OR Apache-2.0. Copyright (c) Recursive AI, LLC. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.

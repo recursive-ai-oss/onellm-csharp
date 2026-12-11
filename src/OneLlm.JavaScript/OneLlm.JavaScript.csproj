@@ -5,7 +5,7 @@
     <RootNamespace>$(LibName).JavaScript</RootNamespace>
     <PackageId>$(PackagePrefix)$(LibName).JavaScript</PackageId>
     <IsPackable>true</IsPackable>
-    <Description>JavaScript tools for OneLLM, the LLM inference and agent runtime for .NET: JavaScript tool files, hooks and decider logic, and run_javascript, in a sandbox built on OneEcma. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
+    <Description>JavaScript tools for OneLLM, LLM calls and agents for .NET: JavaScript tool files, hooks and decider logic, and run_javascript, in a sandbox built on OneEcma. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <EnablePackageValidation>true</EnablePackageValidation>

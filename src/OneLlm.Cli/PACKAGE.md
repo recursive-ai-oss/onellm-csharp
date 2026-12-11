@@ -1,6 +1,6 @@
 # RecursiveAI.OneLlm.Cli
 
-**LLM inference and agent runtime for .NET**: the `onellm` command-line tool. It runs OneLLM agents, scripted flows and deciders, chats with a model, lists and resumes saved instances, reports cost, and shows the model catalog with the layer each value came from. Eight example agents are built in. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
+**OneLLM, LLM calls and agents for .NET**: the `onellm` command-line tool. It runs OneLLM agents, scripted flows and deciders, chats with a model, lists and resumes saved instances, reports cost, and shows the model catalog with the layer each value came from. Eight example agents are built in. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 
 ```
 dotnet tool install -g RecursiveAI.OneLlm.Cli

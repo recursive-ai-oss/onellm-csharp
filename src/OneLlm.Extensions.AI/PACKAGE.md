@@ -1,6 +1,6 @@
 # RecursiveAI.OneLlm.Extensions.AI
 
-**LLM inference and agent runtime for .NET**: the Microsoft.Extensions.AI bridge for OneLLM, in both directions. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
+**OneLLM, LLM calls and agents for .NET**: the Microsoft.Extensions.AI bridge for OneLLM, in both directions. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 
 - OneLLM models as `IChatClient`, `IEmbeddingGenerator<string, Embedding<float>>`, `ISpeechToTextClient`, `ITextToSpeechClient` and `IImageGenerator`, with usage and cost in `AdditionalProperties`.
 - Any `IChatClient` (and embedding generator) as a OneLLM provider, given a catalog entry.

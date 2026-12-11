@@ -1,6 +1,6 @@
 # RecursiveAI.OneLlm.OneLite
 
-**LLM inference and agent runtime for .NET**: an instance store and a record sink for OneLLM on a OneLite database file. Trim and NativeAOT compatible. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
+**OneLLM, LLM calls and agents for .NET**: an instance store and a record sink for OneLLM on a OneLite database file. Trim and NativeAOT compatible. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 
 ```csharp
 using RecursiveAI.OneLite;

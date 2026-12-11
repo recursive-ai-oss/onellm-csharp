@@ -5,7 +5,7 @@
     <RootNamespace>$(LibName).Web</RootNamespace>
     <PackageId>$(PackagePrefix)$(LibName).Web</PackageId>
     <IsPackable>true</IsPackable>
-    <Description>Web tools for OneLLM, the LLM inference and agent runtime for .NET: fetch_webpage_markdown turns a page into markdown for a model, using OneHtml. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
+    <Description>Web tools for OneLLM, LLM calls and agents for .NET: fetch_webpage_markdown turns a page into markdown for a model, using OneHtml. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <EnablePackageValidation>true</EnablePackageValidation>

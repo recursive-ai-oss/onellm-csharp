@@ -1,6 +1,6 @@
 # RecursiveAI.OneLlm.EntityFrameworkCore
 
-**LLM inference and agent runtime for .NET**: an instance store and a record sink for OneLLM, as entity configurations on your own Entity Framework Core `DbContext`. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
+**OneLLM, LLM calls and agents for .NET**: an instance store and a record sink for OneLLM, as entity configurations on your own Entity Framework Core `DbContext`. OneLLM is unaffiliated with the `onellm` package on PyPI and with the OneLLM research model.
 
 ```csharp
 public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)

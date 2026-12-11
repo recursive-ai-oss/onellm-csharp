@@ -5,7 +5,7 @@
     <RootNamespace>$(LibName)</RootNamespace>
     <PackageId>$(PackagePrefix)$(LibName)</PackageId>
     <IsPackable>true</IsPackable>
-    <Description>LLM inference and agent runtime for .NET: Anthropic, OpenAI and Gemini clients, a provider-neutral message model, a layered model catalog with decimal line-item pricing, and a happy-path API. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
+    <Description>LLM calls and agents for .NET: one C# API over Anthropic, OpenAI, Gemini and OpenAI-compatible servers, with the cost of every call in decimal line items, and agents, scripts and deciders defined as files you can run, save and resume. No vendor SDKs; trim and NativeAOT safe on its main paths. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <EnablePackageValidation>true</EnablePackageValidation>

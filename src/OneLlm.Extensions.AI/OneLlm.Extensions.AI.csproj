@@ -5,7 +5,7 @@
     <RootNamespace>$(LibName).Extensions.AI</RootNamespace>
     <PackageId>$(PackagePrefix)$(LibName).Extensions.AI</PackageId>
     <IsPackable>true</IsPackable>
-    <Description>LLM inference and agent runtime for .NET: the Microsoft.Extensions.AI bridge for OneLLM. OneLLM models as IChatClient, IEmbeddingGenerator, ISpeechToTextClient, ITextToSpeechClient and IImageGenerator, any IChatClient or IEmbeddingGenerator as a OneLLM provider, and AIFunction and ITool in both directions. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
+    <Description>LLM calls and agents for .NET: the Microsoft.Extensions.AI bridge for OneLLM. OneLLM models as IChatClient, IEmbeddingGenerator, ISpeechToTextClient, ITextToSpeechClient and IImageGenerator, any IChatClient or IEmbeddingGenerator as a OneLLM provider, and AIFunction and ITool in both directions. Unaffiliated with the PyPI onellm package and the OneLLM research model.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <EnablePackageValidation>true</EnablePackageValidation>

@@ -1,6 +1,6 @@
 # Getting started
 
-Every C# snippet on this page and in the README is compiled by `samples/DocSnippets`, so the calls named here exist.
+Every C# snippet on this page, in the README and in the package page (`PACKAGE.md`) is compiled by `samples/DocSnippets`, so the calls named here exist.
 
 ## Install and keys
 

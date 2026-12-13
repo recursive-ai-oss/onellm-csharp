@@ -15,6 +15,31 @@ internal sealed class RequestPolicy(string provider, ModelSpec? spec, List<Respo
     /// <summary>Temperature and top_p are dropped for models whose entry says they take none.</summary>
     public bool TakesSampling => Spec?.SupportsTemperature != false;
 
+    public void Note(string code, string parameter, string message) => warnings?.Add(new ResponseWarning(code, message, parameter));
+
+    /// <summary>
+    /// The <c>strict</c> flag to send. OpenAI answers 400 to a strict schema whose objects do not close <c>additionalProperties</c> and list every
+    /// property in <c>required</c> (Structured Outputs guide, "Supported schemas"); such a schema is sent with <c>strict: false</c> and a warning
+    /// instead, and is never rewritten.
+    /// </summary>
+    public bool StrictFor(ResponseFormat format, bool checkRules)
+    {
+        if (!format.Strict || !checkRules)
+        {
+            return format.Strict;
+        }
+
+        List<string> problems = StructuredSchemas.OpenAIStrictProblems(format.Schema!);
+        if (problems.Count == 0)
+        {
+            return true;
+        }
+
+        Note(StructuredSchemas.NotEnforcedCode, "responseFormat",
+            $"responseFormat: the schema '{format.SchemaName}' does not meet OpenAI's strict mode ({StructuredSchemas.Summarize(problems)}), so it was sent with strict: false: the model is guided by the schema but not held to it. Close every object and list all its properties in required to get strict enforcement.");
+        return false;
+    }
+
     public void Dropped(string parameter, string reason) => warnings?.Add(new ResponseWarning("parameter_stripped", $"{parameter}: {reason}", parameter));
 
     /// <summary>Refuses a parameter whose absence would change what the request means.</summary>
@@ -94,7 +119,7 @@ internal static class ResponsesRequestWriter
                 w.WriteString("name", format.SchemaName);
                 w.WritePropertyName("schema");
                 format.Schema!.WriteTo(w);
-                w.WriteBoolean("strict", format.Strict);
+                w.WriteBoolean("strict", policy.StrictFor(format, true));
             }
 
             w.WriteEndObject();

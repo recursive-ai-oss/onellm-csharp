@@ -40,6 +40,30 @@ public sealed record AskRequest
     /// <summary>Parameters written into the provider's request body as given.</summary>
     public JsonObject? ExtraParameters { get; init; }
 
+    /// <summary>
+    /// Asks for JSON that fits a schema built at run time, with no .NET type behind it: <c>ResponseFormat.FromSchema(name, schema, strict)</c>,
+    /// where the schema is a <see cref="JsonObject"/> (use <c>JsonNode.Parse</c> for text). The answer is the raw JSON in <see cref="AskResult.Text"/>;
+    /// OneLLM does not parse it or check it against the schema, so the caller validates. A refusal raises <see cref="RefusedException"/> from
+    /// <see cref="Runtime.AskAsync(AskRequest, CancellationToken)"/>. Null (the default) asks for plain text. The typed
+    /// <c>AskAsync&lt;T&gt;</c> derives its own schema and throws <see cref="ArgumentException"/> when this is set.
+    /// <list type="bullet">
+    /// <item><description><b>OpenAI</b> (Responses and Chat Completions): <c>json_schema</c> with the given <c>strict</c>. Strict mode needs every object
+    /// to set <c>additionalProperties: false</c> and list all its properties in <c>required</c>; a strict schema that does not is sent with
+    /// <c>strict: false</c> and a <c>structured_output_not_enforced</c> warning that names the first offences. The schema itself is never changed.</description></item>
+    /// <item><description><b>Anthropic</b>: <c>output_config.format</c>, which has one enforced mode and answers 400 to objects without
+    /// <c>additionalProperties: false</c>, numeric or string-length constraints, recursion and the other limits in its structured-outputs guide.
+    /// A schema outside that subset is put in the system prompt instead, with a <c>structured_output_fallback</c> warning. <c>strict</c> has no meaning here.</description></item>
+    /// <item><description><b>Gemini</b>: <c>responseJsonSchema</c> (or <c>responseSchema</c> for models whose entry asks for it). Keywords Gemini ignores
+    /// while generating (<c>minLength</c>, <c>maxLength</c>, <c>uniqueItems</c>, ...) produce a <c>parameter_stripped</c> warning.</description></item>
+    /// <item><description><b>OpenAI-compatible servers</b>: a server that takes <c>json_schema</c> gets it. A model or server whose catalog entry says it cannot
+    /// (<c>structuredOutput: false</c>, or <c>jsonSchema: false</c> on a preset) gets JSON mode with the schema in the system prompt and a
+    /// <c>structured_output_fallback</c> warning when it has JSON mode (a preset does unless <c>jsonMode: false</c>); otherwise the call is refused before
+    /// sending with <see cref="Catalog.UnsupportedParameterException"/>.</description></item>
+    /// </list>
+    /// Warnings are on <see cref="AskResult.Warnings"/>.
+    /// </summary>
+    public ResponseFormat? ResponseFormat { get; init; }
+
     /// <summary>A name for the instance, shown in listings. Defaults to <c>ask</c>.</summary>
     public string? Name { get; init; }
 }

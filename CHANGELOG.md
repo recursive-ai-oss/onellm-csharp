@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- `AskRequest.ResponseFormat` asks for JSON that fits a schema built at run time (`ResponseFormat.FromSchema`), through `Runtime.AskAsync`, `StreamAsync` and `Chat`; the raw JSON is in `AskResult.Text`. Strict mode on OpenAI and the schema subset on Anthropic are checked before sending: a schema the provider would refuse is sent non-strict (OpenAI) or carried in the system prompt (Anthropic, and OpenAI-compatible servers with only JSON mode), with a warning. See [getting started](docs/getting-started.md#a-schema-built-at-run-time).
 - Add `AgentRun.StopAsync` to durably stop active or idle agents, disarm their monitors and suppress late monitor alerts until an explicit message or approval resumes them. `CancelAsync` keeps its segment-only behavior.
 - Opt-in `Runtime.IndependentSubAgentPolicy` for trusted hosts: children resolve their own definition's tools with runtime grants instead of a parent ceiling. Defaults stay restricted.
 - Opt-in `Runtime.RefreshAgentToolsOnRegistryChange`, with public `ToolRegistry.Version` and `Remove`, to refresh tool snapshots on the next turn after registration changes.

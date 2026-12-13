@@ -35,6 +35,10 @@ capabilities:
   embeddings: true
   tokenCounting: true
 
+# JSON mode (valid JSON without a schema) is the fallback for a model that cannot enforce a schema.
+properties:
+  jsonMode: true
+
 models:
   - name: gemini-4-carbon
     displayName: Gemini 4 Carbon

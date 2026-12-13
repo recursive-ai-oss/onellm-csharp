@@ -65,15 +65,31 @@ public static class RequestAdjuster
         Exception Refuse(string parameter, string reason) => new UnsupportedParameterException(resolved.Id, parameter, reason);
 
         ModelSpec? model = resolved.Model;
-        if (model is null)
-        {
-            return new AdjustedRequest(request, (IReadOnlyList<ResponseWarning>?)warnings ?? []);
-        }
-
         ProviderCapabilitiesSpec? provider = resolved.Provider.Capabilities;
         ProviderCapabilitiesSpec? preset = resolved.Preset?.Capabilities;
         bool? Capability(bool? onModel, Func<ProviderCapabilitiesSpec, bool?> pick) =>
             onModel ?? (preset is null ? null : pick(preset)) ?? (provider is null ? null : pick(provider));
+
+        // A schema the model or server cannot enforce goes to the model as text in JSON mode where the server has one; otherwise it is refused.
+        // This runs before the entry check because a server preset matches every model name without listing any of them.
+        ChatRequest result = request;
+        if (request.ResponseFormat is { Kind: ResponseFormatKind.JsonSchema } wanted && SchemaUnsupported(resolved, model, Capability))
+        {
+            if (!JsonModeAvailable(resolved))
+            {
+                throw Refuse("responseFormat", "the model does not support structured output against a schema (supportsStructuredOutput) and its server has no JSON mode to fall back to");
+            }
+
+            result = StructuredSchemas.WithSchemaInPrompt(request, wanted, ResponseFormat.AnyJson);
+            request = result;
+            Note(StructuredSchemas.FallbackCode, "responseFormat",
+                $"the model or server does not support structured output against a schema (supportsStructuredOutput), so JSON mode was used and the schema '{wanted.SchemaName}' was added to the system prompt: the answer is valid JSON but not held to the schema");
+        }
+
+        if (model is null)
+        {
+            return new AdjustedRequest(result, (IReadOnlyList<ResponseWarning>?)warnings ?? []);
+        }
 
         if (Capability(null, c => c.SystemOne) == true)
         {
@@ -85,18 +101,11 @@ public static class RequestAdjuster
             throw Refuse("chat", $"the model is a '{model.Kind}' model (kind)");
         }
 
-        ChatRequest result = request;
-
         // ---- refusals: removing these would change what was asked ----
         if ((request.Tools.Count > 0 || request.ToolChoice is { Mode: ToolChoiceMode.Required or ToolChoiceMode.Specific })
             && Capability(model.SupportsTools, c => c.Tools) == false)
         {
             throw Refuse("tools", "the model does not support tool calling (supportsTools)");
-        }
-
-        if (request.ResponseFormat is { Kind: ResponseFormatKind.JsonSchema } && Capability(model.SupportsStructuredOutput, c => c.StructuredOutput) == false)
-        {
-            throw Refuse("responseFormat", "the model does not support structured output against a schema (supportsStructuredOutput)");
         }
 
         if (HasAssets(request))
@@ -173,6 +182,16 @@ public static class RequestAdjuster
 
         return new AdjustedRequest(result, (IReadOnlyList<ResponseWarning>?)warnings ?? []);
     }
+
+    private static bool SchemaUnsupported(ResolvedModel resolved, ModelSpec? model, Func<bool?, Func<ProviderCapabilitiesSpec, bool?>, bool?> capability) =>
+        capability(model?.SupportsStructuredOutput, c => c.StructuredOutput) == false || Flag(resolved.Preset?.Properties, "jsonSchema") == false;
+
+    // JSON mode: a server preset has it unless its properties say jsonMode: false; a provider only where its entry says jsonMode: true.
+    private static bool JsonModeAvailable(ResolvedModel resolved) =>
+        Flag(resolved.Preset?.Properties, "jsonMode") ?? Flag(resolved.Provider.Properties, "jsonMode") ?? resolved.Preset is not null;
+
+    private static bool? Flag(Dictionary<string, object?>? properties, string key) =>
+        properties is not null && properties.TryGetValue(key, out object? v) && v is bool b ? b : null;
 
     // Text-only histories (most of them) have nothing for the input check to find.
     private static bool HasAssets(ChatRequest request)

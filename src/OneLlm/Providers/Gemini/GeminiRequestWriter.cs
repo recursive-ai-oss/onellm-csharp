@@ -771,11 +771,23 @@ internal sealed class GeminiRequestWriter
 
                 if (SchemaForm(spec) == "responseSchema")
                 {
+                    List<string> left = StructuredSchemas.GeminiSubsetDropped(schema);
+                    if (left.Count > 0)
+                    {
+                        Drop($"responseFormat: the schema '{f.SchemaName}' has keywords this model's response schema has no place for, so they were left out: {StructuredSchemas.Summarize(left)}.");
+                    }
+
                     w.WritePropertyName("responseSchema");
                     GeminiSchema.ToOpenApiSubset(schema).WriteTo(w);
                 }
                 else
                 {
+                    List<string> ignored = StructuredSchemas.GeminiUnenforced(schema);
+                    if (ignored.Count > 0)
+                    {
+                        Drop($"responseFormat: Gemini ignores these keywords of the schema '{f.SchemaName}' while generating, so the answer is not held to them (check it yourself): {StructuredSchemas.Summarize(ignored)}.");
+                    }
+
                     w.WritePropertyName("responseJsonSchema");
                     schema.WriteTo(w);
                 }

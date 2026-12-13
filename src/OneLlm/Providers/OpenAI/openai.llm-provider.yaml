@@ -19,6 +19,10 @@ capabilities:
   decisions: true
   embeddings: true
   tokenCounting: true
+# JSON mode (valid JSON without a schema) is the fallback for a model that cannot enforce a schema.
+properties:
+  jsonMode: true
+
 models:
   - name: gpt-6-astra
     displayName: GPT-6 Astra

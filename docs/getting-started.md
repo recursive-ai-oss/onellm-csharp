@@ -63,6 +63,35 @@ Invoice invoice = await Llm.AskAsync("gpt-6-luna", "ACME Ltd billed 120.50 for c
 
 The schema comes from the type and is sent through the provider's native structured output. Passing the source-generated type info keeps the call trim and NativeAOT safe; without it, `AskAsync<T>` finds the type by reflection and is marked `RequiresUnreferencedCode`.
 
+### A schema built at run time
+
+When the schema has no .NET type behind it (it comes from a file, a database or another language's types), set `AskRequest.ResponseFormat` and use the `Runtime`. The answer is the model's raw JSON in `AskResult.Text`; OneLLM does not parse it or check it against the schema, so validate it yourself.
+
+```csharp
+var schema = (JsonObject)JsonNode.Parse("""
+    {"type":"object","properties":{"ok":{"type":"boolean"},"level":{"type":"integer"}},"required":["ok","level"],"additionalProperties":false}
+    """)!;
+AskResult r = await new Runtime().AskAsync(new AskRequest
+{
+    Model = "claude-haiku-4-5",
+    Prompt = "Is the build healthy? Rate it 1 to 5.",
+    ResponseFormat = ResponseFormat.FromSchema("verdict", schema, strict: true),
+});
+Console.WriteLine(r.Text);                   // {"ok":true,"level":4}
+foreach (ResponseWarning w in r.Warnings) Console.WriteLine($"{w.Code}: {w.Message}");
+```
+
+`StreamAsync` and `Chat` take the same field. `AskAsync<T>` derives its own schema and throws `ArgumentException` if the request also sets one. A refusal raises `RefusedException` from `AskAsync`. What each provider does with the schema, and the warning when it cannot enforce it:
+
+| Provider | Sent as | When the schema is outside what the provider enforces |
+|---|---|---|
+| OpenAI (Responses, Chat Completions) | `json_schema` with your `strict` | Strict mode wants every object closed (`additionalProperties: false`) with all its properties in `required`, no root union, and none of `allOf`, `not`, `if`/`then`/`else`. A strict schema that breaks this is sent with `strict: false` and a `structured_output_not_enforced` warning naming the first offences. The schema is not changed. |
+| Anthropic | `output_config.format` (one enforced mode; `strict` is not used) | Objects without `additionalProperties: false`, numeric and string-length limits, `maxItems`, `minItems` above 1, recursion, other limits in the vendor's guide, would be a 400. The schema goes into the system prompt instead, with a `structured_output_fallback` warning. The answer follows it but is not enforced, and the model may wrap it in a code fence. |
+| Gemini | `responseJsonSchema` (`responseSchema` for models whose catalog entry says so) | Keywords Gemini ignores while generating (`minLength`, `maxLength`, `uniqueItems`, `minProperties`, ...) are named in a `parameter_stripped` warning; the schema is sent as written. |
+| OpenAI-compatible servers | `json_schema` when the preset takes it | A model or preset whose catalog entry says `structuredOutput: false` (or `jsonSchema: false`) gets JSON mode (`json_object`) with the schema in the system prompt and a `structured_output_fallback` warning. A preset with `jsonMode: false` (or a model with neither) is refused before sending with `UnsupportedParameterException`. |
+
+In the two prompt fallbacks the text is the model's reply to an instruction, so parse it defensively.
+
 ## Streaming
 
 ```csharp

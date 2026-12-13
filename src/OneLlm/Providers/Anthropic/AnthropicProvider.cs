@@ -393,10 +393,31 @@ public sealed class AnthropicProvider : IChatProvider, ITokenCountingProvider, I
         {
             AdjustedRequest adjusted = RequestAdjuster.Adjust(resolved, request);
             warnings?.AddRange(adjusted.Warnings);
-            return (adjusted.Request, resolved.Name, resolved.Model);
+            return (WithSchemaFallback(adjusted.Request, warnings), resolved.Name, resolved.Model);
         }
 
-        return (request, request.Model, null);
+        return (WithSchemaFallback(request, warnings), request.Model, null);
+    }
+
+    // Anthropic enforces a schema in one mode only and answers 400 to a schema outside its subset (structured outputs guide, "JSON Schema
+    // limitations"). Such a schema goes to the model as text instead, with a warning; it is never rewritten.
+    private static ChatRequest WithSchemaFallback(ChatRequest request, List<ResponseWarning>? warnings)
+    {
+        if (request.ResponseFormat is not { Kind: ResponseFormatKind.JsonSchema } format)
+        {
+            return request;
+        }
+
+        List<string> problems = StructuredSchemas.AnthropicProblems(format.Schema!);
+        if (problems.Count == 0)
+        {
+            return request;
+        }
+
+        warnings?.Add(new ResponseWarning(StructuredSchemas.FallbackCode,
+            $"responseFormat: the schema '{format.SchemaName}' is outside what Anthropic enforces ({StructuredSchemas.Summarize(problems)}), so it was added to the system prompt instead: the answer should follow it but is not held to it.",
+            "responseFormat"));
+        return StructuredSchemas.WithSchemaInPrompt(request, format, null);
     }
 
     private async Task<(ReadOnlyMemory<byte> Body, string Model)> BuildChatBodyAsync(ChatRequest request, BodyMode mode, CancellationToken cancellationToken, List<ResponseWarning>? warnings = null)

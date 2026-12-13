@@ -27,9 +27,20 @@ public sealed partial class Runtime
     /// <exception cref="BudgetExceededException">The call could pass a spend cap; nothing was sent.</exception>
     /// <exception cref="ProviderException">The provider failed after retries.</exception>
     /// <exception cref="RunCancelledException">The token was cancelled.</exception>
+    /// <exception cref="RefusedException">The request sets <see cref="AskRequest.ResponseFormat"/> to a schema and the model refused to answer.</exception>
+    /// <exception cref="Catalog.UnsupportedParameterException">The request sets a schema the model cannot take and its server has no JSON mode to fall back to; nothing was sent.</exception>
+    /// <remarks>
+    /// With <see cref="AskRequest.ResponseFormat"/> set to a schema, <see cref="AskResult.Text"/> is the model's raw JSON. It is not parsed or
+    /// checked against the schema here; see <see cref="AskRequest.ResponseFormat"/> for what each provider does with the schema.
+    /// </remarks>
     public async Task<AskResult> AskAsync(AskRequest request, CancellationToken cancellationToken = default)
     {
-        (AskResult result, _) = await AskCoreAsync<object>(request, null, null, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(request);
+        (AskResult result, _) = await AskCoreAsync<object>(
+            request,
+            request.ResponseFormat,
+            request.ResponseFormat is { Kind: ResponseFormatKind.JsonSchema } ? message => { ThrowIfRefused(message); return null!; } : null,
+            cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -47,18 +58,20 @@ public sealed partial class Runtime
     /// <exception cref="ArgumentException"><typeparamref name="T"/> is not a JSON object type.</exception>
     public async Task<AskResult<T>> AskAsync<T>(AskRequest request, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(typeInfo);
+        if (request.ResponseFormat is not null)
+        {
+            throw new ArgumentException("The request already sets ResponseFormat, and the typed ask derives its own schema from the type. Use the untyped AskAsync with the format, or drop the format.", nameof(request));
+        }
+
         ResponseFormat format = StructuredOutput.FormatFor(typeInfo);
         (AskResult result, T? value) = await AskCoreAsync<T>(
             request,
             format,
             message =>
             {
-                if (message.Assistant.OfType<RefusalPart>().FirstOrDefault() is { } refusal)
-                {
-                    throw new RefusedException($"The model refused to answer: {refusal.Text}", refusal.Text);
-                }
-
+                ThrowIfRefused(message);
                 return StructuredOutput.Parse(message.GetAssistantText(), typeInfo);
             },
             cancellationToken).ConfigureAwait(false);
@@ -69,14 +82,14 @@ public sealed partial class Runtime
     /// Asks a model a question and returns the answer as events as they arrive. Enumerate the stream to the end, then read
     /// <see cref="StreamingAnswer.Result"/>; it is built from the same events as a non-streaming answer, so the two are equal.
     /// </summary>
-    /// <param name="request">The question.</param>
+    /// <param name="request">The question. <see cref="AskRequest.ResponseFormat"/> applies as it does to <see cref="AskAsync(AskRequest, CancellationToken)"/>; the events carry the raw JSON and a refusal arrives as a refusal part, not an exception.</param>
     /// <returns>The stream. Nothing is sent until it is enumerated.</returns>
     public StreamingAnswer StreamAsync(AskRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         return new StreamingAnswer(this, async ct =>
         {
-            Turn turn = await BeginAskAsync(request, null, ct).ConfigureAwait(false);
+            Turn turn = await BeginAskAsync(request, request.ResponseFormat, ct).ConfigureAwait(false);
             return turn;
         }, InstanceStates.Stopped);
     }
@@ -147,7 +160,7 @@ public sealed partial class Runtime
     }
 
     /// <summary>Starts a multi-turn chat. The chat is one instance; each turn adds to it and saves it.</summary>
-    /// <param name="defaults">The model, system prompt and sampling settings every turn uses. <see cref="AskRequest.Prompt"/> is ignored.</param>
+    /// <param name="defaults">The model, system prompt, sampling settings and <see cref="AskRequest.ResponseFormat"/> every turn uses (a refusal on a schema turn is a refusal part, not an exception). <see cref="AskRequest.Prompt"/> is ignored.</param>
     /// <returns>The chat.</returns>
     /// <exception cref="ModelNotFoundException">The catalog does not know the model.</exception>
     public ChatSession Chat(AskRequest defaults)
@@ -295,6 +308,14 @@ public sealed partial class Runtime
     {
         Turn turn = await BeginAskAsync(request, format, cancellationToken).ConfigureAwait(false);
         return await RunTurnAsync(turn, parse, InstanceStates.Stopped, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void ThrowIfRefused(Message message)
+    {
+        if (message.Assistant.OfType<RefusalPart>().FirstOrDefault() is { } refusal)
+        {
+            throw new RefusedException($"The model refused to answer: {refusal.Text}", refusal.Text);
+        }
     }
 
     internal static void Rethrow(Exception toThrow, Exception original)

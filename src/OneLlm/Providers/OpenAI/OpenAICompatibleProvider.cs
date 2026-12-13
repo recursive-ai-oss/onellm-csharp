@@ -100,7 +100,7 @@ public sealed class OpenAICompatibleProvider : IChatProvider, IEmbeddingProvider
     // The preset's properties are the quirks: maxTokensField, streamUsage, reasoningEffort, requiredToolChoice, jsonSchema.
     private static ChatDialect DialectOf(PresetSpec spec)
     {
-        ChatDialect dialect = ChatDialect.OpenAI with { MaxTokensField = "max_tokens" };
+        ChatDialect dialect = ChatDialect.OpenAI with { MaxTokensField = "max_tokens", StrictRules = false };
         if (spec.Properties is null)
         {
             return dialect;

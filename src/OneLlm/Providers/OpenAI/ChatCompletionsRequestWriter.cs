@@ -23,6 +23,9 @@ internal sealed record ChatDialect
     /// <summary>Whether strict structured output (<c>json_schema</c> with <c>strict</c>) is sent; otherwise <c>json_object</c> mode with the schema in the system prompt is not attempted and the request is refused.</summary>
     public bool JsonSchema { get; init; } = true;
 
+    /// <summary>Whether OpenAI's strict-schema rules are checked before a strict schema is sent. Compatible servers have their own, so they get the schema as given.</summary>
+    public bool StrictRules { get; init; } = true;
+
     /// <summary>The OpenAI dialect.</summary>
     public static ChatDialect OpenAI { get; } = new() { MaxTokensField = "max_completion_tokens" };
 }
@@ -133,7 +136,7 @@ internal static class ChatCompletionsRequestWriter
                 w.WriteString("name", format.SchemaName);
                 w.WritePropertyName("schema");
                 format.Schema!.WriteTo(w);
-                w.WriteBoolean("strict", format.Strict);
+                w.WriteBoolean("strict", policy.StrictFor(format, dialect.StrictRules));
                 w.WriteEndObject();
             }
 

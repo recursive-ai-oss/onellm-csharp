@@ -295,7 +295,7 @@ public sealed class ChatSession : IDisposable
 
     private async Task<Runtime.Turn> BeginCoreAsync(IChatProvider provider, string? prompt, IReadOnlyList<Part> parts, CancellationToken cancellationToken)
     {
-        Runtime.Turn turn = await _runtime.BeginTurnAsync(Instance, _settings, _model, provider, _runtime.UserMessage(prompt, parts), null, cancellationToken).ConfigureAwait(false);
+        Runtime.Turn turn = await _runtime.BeginTurnAsync(Instance, _settings, _model, provider, _runtime.UserMessage(prompt, parts), _settings.ResponseFormat, cancellationToken).ConfigureAwait(false);
         // A failed turn would leave a user message with no answer, and providers reject two user messages in a row.
         turn.Scope.DropUnansweredUser = true;
         return turn;

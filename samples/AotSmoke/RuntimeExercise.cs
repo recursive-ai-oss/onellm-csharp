@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using OneLlm.Catalog;
 using OneLlm.Definitions;
@@ -20,7 +21,8 @@ internal static class RuntimeExercise
         var provider = new ScriptedProvider();
         provider.EnqueueText("plain answer")
             .EnqueueText("""{"shop":"Corner","total":4.5}""")
-            .Enqueue(ScriptStep.Text("one"), ScriptStep.TextWithUsage("two", 100, 10), ScriptStep.Text("s1", "s2"));
+            .Enqueue(ScriptStep.Text("one"), ScriptStep.TextWithUsage("two", 100, 10), ScriptStep.Text("s1", "s2"))
+            .EnqueueText("""{"ok":true}""");
 
         var runtime = new Runtime
         {
@@ -52,7 +54,13 @@ internal static class RuntimeExercise
             streamed += piece;
         }
 
+        // A schema built at run time, with no type behind it.
+        var schema = (JsonObject)JsonNode.Parse("""{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false}""")!;
+        AskResult raw = await runtime.AskAsync(new AskRequest { Model = "demo-1", Prompt = "schema", ResponseFormat = ResponseFormat.FromSchema("flag", schema) });
+
         return text == "plain answer"
+            && raw.Text == """{"ok":true}"""
+            && provider.Requests[^1].ResponseFormat is { Kind: ResponseFormatKind.JsonSchema, SchemaName: "flag" }
             && receipt == new Receipt("Corner", 4.5m)
             && result.Text == "two"
             && result.Cost.Total == 0.00012m

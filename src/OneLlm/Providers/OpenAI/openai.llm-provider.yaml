@@ -875,45 +875,6 @@ models:
           source: https://developers.openai.com/api/docs/pricing
       multipliers:
         batch: 0.5
-  - name: gpt-5-mini
-    displayName: GPT-5 mini
-    kind: chat
-    contextWindow: 400000
-    maxOutputTokens: 128000
-    supportsCaching: true
-    supportsVision: true
-    supportsTools: true
-    supportsTemperature: false
-    supportsStructuredOutput: true
-    supportsPdfInput: true
-    serviceTiers:
-      flex:
-        pricingMultiplier: 0.5
-      priority:
-        pricingMultiplier: 1.8
-    thinking:
-      acceptsBudget: false
-    pricing:
-      inputPerMillion: 0.25
-      outputPerMillion: 2
-      cacheReadPerMillion: 0.025
-      asOf: "2026-11-05"
-      source: https://developers.openai.com/api/docs/pricing
-      items:
-        - counter: toolCalls.web_search
-          price: 10
-          per: 1000
-          label: web search
-          asOf: "2026-11-05"
-          source: https://developers.openai.com/api/docs/pricing
-        - counter: toolCalls.file_search
-          price: 2.5
-          per: 1000
-          label: file search
-          asOf: "2026-11-05"
-          source: https://developers.openai.com/api/docs/pricing
-      multipliers:
-        batch: 0.5
   - name: gpt-5-nano
     displayName: GPT-5 nano
     kind: chat

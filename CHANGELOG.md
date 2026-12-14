@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-14
+
 ### Added
 
 - `AskRequest.ResponseFormat` asks for JSON that fits a schema built at run time (`ResponseFormat.FromSchema`), through `Runtime.AskAsync`, `StreamAsync` and `Chat`; the raw JSON is in `AskResult.Text`. Strict mode on OpenAI and the schema subset on Anthropic are checked before sending: a schema the provider would refuse is sent non-strict (OpenAI) or carried in the system prompt (Anthropic, and OpenAI-compatible servers with only JSON mode), with a warning. See [getting started](docs/getting-started.md#a-schema-built-at-run-time).

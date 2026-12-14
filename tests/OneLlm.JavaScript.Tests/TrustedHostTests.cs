@@ -12,6 +12,7 @@ public sealed class TrustedHostTests
     [Fact]
     public async Task Trusted_tool_executes_imports_reads_outside_and_preserves_caller()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The child-process fixtures use a POSIX shell (/bin/sh, sh quoting and $VAR expansion).");
         using var root = new Scratch();
         string tools = Path.Combine(root.Root, "tools");
         Directory.CreateDirectory(tools);
@@ -183,6 +184,7 @@ public sealed class TrustedHostTests
     [Fact]
     public async Task Callback_endpoint_authenticates_and_keeps_caller_identity()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The child-process fixtures use a POSIX shell (/bin/sh, sh quoting and $VAR expansion).");
         var registry = new ToolRegistry();
         ToolContext caller = Js.Context();
         registry.Add(new IdentityTool(caller));
@@ -199,6 +201,7 @@ public sealed class TrustedHostTests
     [Fact]
     public async Task Callback_endpoint_stops_when_the_process_exits()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The child-process fixtures use a POSIX shell (/bin/sh, sh quoting and $VAR expansion).");
         var sandbox = new JsSandbox(new JsSandboxOptions { TrustedHost = true, EnableToolEndpoint = true });
         JsRunResult result = await sandbox.RunSnippetAsync("return await ctx.exec('printf \"$ONELLM_TOOL_ENDPOINT\"');", null, Js.Context(), ToolCapability.None);
         string url = result.Value!["stdout"]!.GetValue<string>();

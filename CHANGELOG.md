@@ -18,7 +18,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
-- Claude subscription provider (`claude-code/*`): each turn now marks the last two messages of the conversation as prompt-cache breakpoints, beside the system block, so the next turn reads the conversation so far from the cache instead of re-processing it. Observed on live turns, the system prefix was already cached and the history never was. Breakpoints stay within the API's limit of four, a host that marks messages itself or switches caching off is left alone, and a requested `CachePolicy.Ttl` of one hour now applies to every breakpoint. See [subscriptions](docs/subscriptions.md#prompt-caching).
+- Claude subscription provider (`claude-code/*`): each turn now marks the last two messages of the conversation as prompt-cache breakpoints, beside the system block, so the next turn reads the conversation so far from the cache instead of re-processing it. Observed on live turns, the system prefix was already cached and the history never was. Breakpoints stay within the API's limit of four, a host that marks messages itself or switches caching off is left alone, and a requested `CachePolicy.Ttl` of one hour now applies to every breakpoint. A cache read needs the earlier messages resent byte for byte: anything inserted before or into them (context blocks ahead of the newest message, re-rendered history) turns every turn into a cache write that is never read. This lowers input cost on long conversations; it does not shorten the time to the first token, which stays at the service's per-request floor. See [subscriptions](docs/subscriptions.md#prompt-caching).
 
 ### Removed
 

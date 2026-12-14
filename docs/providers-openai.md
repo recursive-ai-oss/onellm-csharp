@@ -2,6 +2,8 @@
 
 `OpenAIProvider` talks to the OpenAI API (or an Azure OpenAI / Foundry resource through `AzureOpenAIEndpoint`, see [deployments](deployments.md)) with the **Responses** protocol by default, or **Chat Completions** with `OpenAIApi.ChatCompletions`. `OpenAICompatibleProvider` speaks Chat Completions to any server that implements it. Both implement chat, streaming, embeddings, token counting (OpenAI only) and the Batch API. Streaming and non-streaming calls build equal `Message`s.
 
+Another service that speaks the Responses wire can sit behind `OpenAIProvider` too: derive from `OpenAIEndpoint` (address and authentication), pass it as `OpenAIOptions.Endpoint`, and set `OpenAIOptions.ProviderName` so `IProvider.Name` and failures name that service instead of `openai`.
+
 ## What the Responses codec does
 
 - **Stateless.** `store: false` is always sent (`OpenAIOptions.Store` changes it). For reasoning models `include: reasoning.encrypted_content` is added so reasoning items can be replayed on the next turn. Reasoning items are replayed verbatim from `ReasoningPart.Data` when their provider is `openai`; other providers' reasoning is dropped.

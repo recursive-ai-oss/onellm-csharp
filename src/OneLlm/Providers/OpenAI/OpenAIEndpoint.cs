@@ -80,6 +80,12 @@ public sealed class OpenAIOptions
     /// <summary>The API root. Defaults to <c>https://api.openai.com/v1</c>. Ignored when <see cref="Endpoint"/> is set.</summary>
     public Uri? BaseUrl { get; init; }
 
+    /// <summary>
+    /// The name <see cref="OpenAIProvider"/> reports in <see cref="IProvider.Name"/> and in its errors. Defaults to <c>openai</c>. Set it when the provider fronts
+    /// another service that speaks the same Responses wire through a custom <see cref="Endpoint"/>, so its failures name that service.
+    /// </summary>
+    public string? ProviderName { get; init; }
+
     /// <summary>A custom endpoint (another deployment of the same wire). Overrides <see cref="ApiKey"/> and <see cref="BaseUrl"/>.</summary>
     public OpenAIEndpoint? Endpoint { get; init; }
 

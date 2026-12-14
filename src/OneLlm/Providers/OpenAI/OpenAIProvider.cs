@@ -52,21 +52,23 @@ public sealed partial class OpenAIProvider : IChatProvider, IEmbeddingProvider, 
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
         OpenAIEndpoint endpoint = options.Endpoint ?? OpenAIEndpoint.Direct(options.ApiKey, options.BaseUrl);
+        Name = options.ProviderName ?? "openai";
         _wire = new OpenAIWire(
-            "openai",
+            Name,
             "openai",
             api == OpenAIApi.Responses ? OpenAIProtocol.Responses : OpenAIProtocol.ChatCompletions,
             ChatDialect.OpenAI,
             endpoint,
             options,
-            time);
+            time,
+            scrubStreamErrors: true);
         _batches = new OpenAIBatches(_wire);
         _media = new OpenAIMedia(_wire, options.Catalog, time);
         _decisions = new OpenAIDecisions(_wire);
     }
 
     /// <inheritdoc />
-    public string Name => "openai";
+    public string Name { get; }
 
     /// <inheritdoc />
     public string Deployment => _wire.Endpoint.Deployment;

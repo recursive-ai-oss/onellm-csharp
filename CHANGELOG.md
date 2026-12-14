@@ -11,14 +11,9 @@ All notable changes to this project are documented in this file. The format foll
 - Opt-in `Runtime.IndependentSubAgentPolicy` for trusted hosts: children resolve their own definition's tools with runtime grants instead of a parent ceiling. Defaults stay restricted.
 - Opt-in `Runtime.RefreshAgentToolsOnRegistryChange`, with public `ToolRegistry.Version` and `Remove`, to refresh tool snapshots on the next turn after registration changes.
 - Opt-in `Runtime.ResumeInterruptedAgents` and `ResumeInterruptedAgentsAsync` for explicit startup recovery of interrupted agents under store leases. Recovery replays from saved boundaries; monitors remain in-memory.
-- Opt-in Claude Code and Codex subscription chat providers, with explicit account directories, OAuth refresh and atomic CLI credential persistence, streaming, tool replay, usage reporting and zero per-token catalog prices. See [subscription providers](docs/subscriptions.md) for endpoint limitations, refresh coordination and terms.
 - Opt-in `JsSandboxOptions.TrustedHost` for trusted JavaScript tools and hooks: shell/direct process execution with bounded output and timeouts, unrestricted file/network APIs, relative ES modules, registry tool calls preserving caller context, and an optional authenticated loopback callback endpoint for child processes.
 - `ISecretStore`, `MemorySecretStore` and host-selected `SecretScope`; `ctx.secret` resolves only within that scope and redacts resolved values from JavaScript results, diagnostics and logs. Tool contexts can register secrets for log redaction.
 - `JsToolWatcher` reconciles host-selected tool folders, replaces changed tools and removes deleted entries, retaining last-good definitions on invalid edits. Uses the registry’s existing add/remove and version signal.
-
-### Changed
-
-- Claude subscription provider (`claude-code/*`): each turn now marks the last two messages of the conversation as prompt-cache breakpoints, beside the system block, so the next turn reads the conversation so far from the cache instead of re-processing it. Observed on live turns, the system prefix was already cached and the history never was. Breakpoints stay within the API's limit of four, a host that marks messages itself or switches caching off is left alone, and a requested `CachePolicy.Ttl` of one hour now applies to every breakpoint. A cache read needs the earlier messages resent byte for byte: anything inserted before or into them (context blocks ahead of the newest message, re-rendered history) turns every turn into a cache write that is never read. This lowers input cost on long conversations; it does not shorten the time to the first token, which stays at the service's per-request floor. See [subscriptions](docs/subscriptions.md#prompt-caching).
 
 ### Removed
 

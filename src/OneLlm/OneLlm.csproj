@@ -44,7 +44,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Agents/compact.flow" LogicalName="OneLlm.Agents.compact.flow" />
-    <EmbeddedResource Include="Providers/Subscriptions/llm-provider.yaml" LogicalName="OneLlm.Providers.Subscriptions.llm-provider.yaml" />
     <EmbeddedResource Include="Providers/Anthropic/llm-provider.yaml" LogicalName="OneLlm.Providers.Anthropic.llm-provider.yaml" />
   </ItemGroup>
 

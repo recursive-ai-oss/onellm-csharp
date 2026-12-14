@@ -27,7 +27,7 @@ An instance file is an agent definition (every key of `spec/definitions.md`, as 
 OneLLM writes the keys in this order, with `messages` last, so that a long conversation can be appended to without disturbing
 the header. A reader must accept any order.
 
-Keys other tools put in an instance file (a bound subscription, a wait record, context watchers, ...) are unknown keys and are
+Keys other tools put in an instance file (a wait record, context watchers, ...) are unknown keys and are
 kept. `metadata` keys other than `renderedSystemPrompt` are kept.
 
 ## States

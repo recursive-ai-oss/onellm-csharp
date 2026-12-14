@@ -104,6 +104,16 @@ public class OpenAIErrorTests
     }
 
     [Fact]
+    public async Task A_provider_name_set_in_the_options_is_reported_and_names_the_failure()
+    {
+        using var fx = OpenAIFx.Open(Dir + "auth-401.json");
+        var p = new OpenAIProvider(new OpenAIOptions { ApiKey = new Secret("sk-synthetic"), ProviderName = "my-service", HttpClient = fx.Client, Retry = RetryPolicy.None, Catalog = OpenAIFx.Catalog }, new ManualTimeProvider());
+        Assert.Equal("my-service", p.Name);
+        AuthException e = await Assert.ThrowsAsync<AuthException>(() => p.SendAsync(Ask()));
+        Assert.Equal("my-service", e.Provider);
+    }
+
+    [Fact]
     public async Task A_429_with_retry_after_is_retried_after_that_long()
     {
         var time = new ManualTimeProvider();

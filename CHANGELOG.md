@@ -16,6 +16,14 @@ All notable changes to this project are documented in this file. The format foll
 - `ISecretStore`, `MemorySecretStore` and host-selected `SecretScope`; `ctx.secret` resolves only within that scope and redacts resolved values from JavaScript results, diagnostics and logs. Tool contexts can register secrets for log redaction.
 - `JsToolWatcher` reconciles host-selected tool folders, replaces changed tools and removes deleted entries, retaining last-good definitions on invalid edits. Uses the registry’s existing add/remove and version signal.
 
+### Changed
+
+- Claude subscription provider (`claude-code/*`): each turn now marks the last two messages of the conversation as prompt-cache breakpoints, beside the system block, so the next turn reads the conversation so far from the cache instead of re-processing it. Observed on live turns, the system prefix was already cached and the history never was. Breakpoints stay within the API's limit of four, a host that marks messages itself or switches caching off is left alone, and a requested `CachePolicy.Ttl` of one hour now applies to every breakpoint. See [subscriptions](docs/subscriptions.md#prompt-caching).
+
+### Removed
+
+- The catalog entry for `gpt-5-mini`: the API now rejects the model as deprecated. Use a current small model such as `gpt-5.4-nano`.
+
 ## [1.0.3] - 2026-12-08
 
 ### Fixed

@@ -48,7 +48,7 @@ public class StructuredAskTests
     private const string Refusal = """{"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-4-5-20251001","content":[],"stop_reason":"refusal","usage":{"input_tokens":12,"output_tokens":9},"stop_details":{"type":"refusal","category":"general_harms","explanation":"I cannot help with that request."}}""";
 
     private static string ResponsesReply(string text) =>
-        $$$"""{"id":"resp_1","object":"response","status":"completed","model":"gpt-5-mini","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":{{{Escape(text)}}},"annotations":[]}]}],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}""";
+        $$$"""{"id":"resp_1","object":"response","status":"completed","model":"gpt-5.4-nano","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":{{{Escape(text)}}},"annotations":[]}]}],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}""";
 
     private static string ChatReply(string text) =>
         $$$"""{"id":"c1","object":"chat.completion","model":"m","choices":[{"index":0,"message":{"role":"assistant","content":{{{Escape(text)}}}},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}""";
@@ -137,7 +137,7 @@ public class StructuredAskTests
     public async Task OpenAI_Responses_sends_a_strict_compatible_schema_strict()
     {
         (Runtime rt, Capture http) = OpenAI(OpenAIApi.Responses, ResponsesReply(Answer));
-        AskResult r = await rt.AskAsync(Ask("gpt-5-mini", Format(Strict)));
+        AskResult r = await rt.AskAsync(Ask("gpt-5.4-nano", Format(Strict)));
         Assert.Equal(Answer, r.Text);
         Assert.Equal($$$"""{"format":{"type":"json_schema","name":"verdict","schema":{{{Strict}}},"strict":true}}""", Obj(http.LastBody)["text"]!.ToJsonString());
         Assert.DoesNotContain(r.Warnings, w => w.Code.StartsWith("structured_output", StringComparison.Ordinal));
@@ -147,7 +147,7 @@ public class StructuredAskTests
     public async Task OpenAI_Responses_downgrades_a_strict_schema_with_an_optional_property_to_non_strict_with_a_warning()
     {
         (Runtime rt, Capture http) = OpenAI(OpenAIApi.Responses, ResponsesReply(Answer));
-        AskResult r = await rt.AskAsync(Ask("gpt-5-mini", Format(Optional)));
+        AskResult r = await rt.AskAsync(Ask("gpt-5.4-nano", Format(Optional)));
         // The caller's schema goes out as written; only the flag changes.
         Assert.Equal($$$"""{"format":{"type":"json_schema","name":"verdict","schema":{{{Optional}}},"strict":false}}""", Obj(http.LastBody)["text"]!.ToJsonString());
         ResponseWarning w = Assert.Single(r.Warnings, w => w.Code == "structured_output_not_enforced");
@@ -159,7 +159,7 @@ public class StructuredAskTests
     public async Task OpenAI_non_strict_is_sent_non_strict_without_a_warning()
     {
         (Runtime rt, Capture http) = OpenAI(OpenAIApi.Responses, ResponsesReply(Answer));
-        AskResult r = await rt.AskAsync(Ask("gpt-5-mini", Format(Optional, strict: false)));
+        AskResult r = await rt.AskAsync(Ask("gpt-5.4-nano", Format(Optional, strict: false)));
         Assert.False(Obj(http.LastBody)["text"]!["format"]!["strict"]!.GetValue<bool>());
         Assert.DoesNotContain(r.Warnings, w => w.Code.StartsWith("structured_output", StringComparison.Ordinal));
     }
@@ -168,11 +168,11 @@ public class StructuredAskTests
     public async Task OpenAI_Chat_Completions_sends_json_schema_with_the_callers_strict_and_downgrades_like_Responses()
     {
         (Runtime rt, Capture http) = OpenAI(OpenAIApi.ChatCompletions, ChatReply(Answer));
-        AskResult ok = await rt.AskAsync(Ask("gpt-5-mini", Format(Strict)));
+        AskResult ok = await rt.AskAsync(Ask("gpt-5.4-nano", Format(Strict)));
         Assert.Equal($$$"""{"type":"json_schema","json_schema":{"name":"verdict","schema":{{{Strict}}},"strict":true}}""", Obj(http.LastBody)["response_format"]!.ToJsonString());
         Assert.DoesNotContain(ok.Warnings, w => w.Code.StartsWith("structured_output", StringComparison.Ordinal));
 
-        AskResult down = await rt.AskAsync(Ask("gpt-5-mini", Format(Optional)));
+        AskResult down = await rt.AskAsync(Ask("gpt-5.4-nano", Format(Optional)));
         Assert.Equal($$$"""{"type":"json_schema","json_schema":{"name":"verdict","schema":{{{Optional}}},"strict":false}}""", Obj(http.LastBody)["response_format"]!.ToJsonString());
         Assert.Single(down.Warnings, w => w.Code == "structured_output_not_enforced");
     }
@@ -182,7 +182,7 @@ public class StructuredAskTests
     {
         const string nested = """{"type":"object","properties":{"inner":{"type":"object","properties":{"a":{"type":"string"}},"required":["a"]},"x":{"allOf":[{"type":"string"}]}},"required":["inner","x"],"additionalProperties":false}""";
         (Runtime rt, _) = OpenAI(OpenAIApi.Responses, ResponsesReply("{}"));
-        AskResult r = await rt.AskAsync(Ask("gpt-5-mini", Format(nested)));
+        AskResult r = await rt.AskAsync(Ask("gpt-5.4-nano", Format(nested)));
         ResponseWarning w = Assert.Single(r.Warnings, w => w.Code == "structured_output_not_enforced");
         Assert.Contains("/properties/inner: additionalProperties must be false", w.Message, StringComparison.Ordinal);
         Assert.Contains("'allOf' is not supported", w.Message, StringComparison.Ordinal);
@@ -308,7 +308,7 @@ public class StructuredAskTests
         var http = new Capture(() => ResponsesStream(Answer));
         var p = new OpenAIProvider(new OpenAIOptions { ApiKey = new Secret("test-key"), HttpClient = new HttpClient(http), Catalog = OpenAIFx.Catalog, Retry = RetryPolicy.None }, TimeProvider.System, OpenAIApi.Responses);
         Runtime rt = Rt("openai", p);
-        StreamingAnswer stream = rt.StreamAsync(Ask("gpt-5-mini", Format(Strict)));
+        StreamingAnswer stream = rt.StreamAsync(Ask("gpt-5.4-nano", Format(Strict)));
         await foreach (StreamEvent _ in stream)
         {
         }
@@ -324,7 +324,7 @@ public class StructuredAskTests
     private static string ResponsesStream(string text)
     {
         string done = ResponsesReply(text);
-        return "event: response.created\ndata: " + """{"type":"response.created","response":{"id":"resp_1","status":"in_progress","model":"gpt-5-mini"}}""" + "\n\n"
+        return "event: response.created\ndata: " + """{"type":"response.created","response":{"id":"resp_1","status":"in_progress","model":"gpt-5.4-nano"}}""" + "\n\n"
             + "event: response.output_item.added\ndata: " + """{"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_1","role":"assistant","status":"in_progress","content":[]}}""" + "\n\n"
             + "event: response.output_text.delta\ndata: " + $$$"""{"type":"response.output_text.delta","item_id":"msg_1","output_index":0,"content_index":0,"delta":{{{Escape(text)}}}}""" + "\n\n"
             + "event: response.output_item.done\ndata: " + $$$"""{"type":"response.output_item.done","output_index":0,"item":{{{JsonNode.Parse(done)!["output"]![0]!.ToJsonString()}}}}""" + "\n\n"

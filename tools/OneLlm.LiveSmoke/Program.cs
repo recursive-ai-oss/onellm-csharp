@@ -24,7 +24,7 @@ public static class Entry
     private static readonly Dictionary<string, string> Defaults = new(StringComparer.Ordinal)
     {
         ["openai.chat"] = "gpt-5-nano",
-        ["openai.reasoning"] = "gpt-5-mini",
+        ["openai.reasoning"] = "gpt-5.4-nano",
         ["openai.embedding"] = "text-embedding-3-small",
         ["openai.decision"] = "gpt-6-luna-decisions",
         ["gemini.chat"] = "gemini-3.5-flash-lite",

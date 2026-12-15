@@ -1,5 +1,7 @@
 # OneLLM
 
+[Website](https://recursiveai.org/onellm/) · [Docs](https://recursiveai.org/onellm/docs/) · [Cookbook](https://recursiveai.org/onellm/cookbook/)
+
 **LLM calls and agents for .NET: one C# API over Anthropic, OpenAI,
 Gemini and any OpenAI-compatible server, with the cost of every call in
 `decimal` line items, and agents defined as files you can run, save and

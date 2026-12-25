@@ -6,6 +6,8 @@ namespace OneLlm.JavaScript;
 /// <summary>
 /// Reconciles JavaScript tools directly inside host-selected directories. Polling avoids dropped filesystem notifications and partial editor renames.
 /// Later directories win duplicate names. Imports and YAML changes reload tools too. Invalid edits retain the last good registration.
+/// Files are read so that others can write, rename, replace and delete them meanwhile; a file that cannot be read or loaded is looked at once more, one interval later,
+/// before it is reported, because it may have been read half-written.
 /// </summary>
 public sealed class JsToolWatcher : IAsyncDisposable
 {
@@ -18,6 +20,7 @@ public sealed class JsToolWatcher : IAsyncDisposable
     private readonly Dictionary<string, ITool> _owned = new(StringComparer.Ordinal);
     private int _disposed;
     private string _fingerprint = "";
+    private bool _secondLook;
 
     /// <summary>Starts watching, including an initial asynchronous scan. Dispose asynchronously to stop and remove registrations still owned by this watcher.</summary>
     /// <param name="registry">The registry to update only through its public API.</param>
@@ -66,7 +69,16 @@ public sealed class JsToolWatcher : IAsyncDisposable
         catch (Exception) { }
     }
 
-    private void Reconcile()
+    // File.ReadAllBytes would refuse other writers while it reads, so an editor could fail to save.
+    internal static byte[] ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
+    internal void Reconcile()
     {
         var files = new List<string>();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -89,7 +101,7 @@ public sealed class JsToolWatcher : IAsyncDisposable
                     }
                     else
                     {
-                        hash.AppendData(File.ReadAllBytes(path));
+                        hash.AppendData(ReadShared(path));
                     }
                     if (path.EndsWith(".js", StringComparison.Ordinal))
                     {
@@ -99,7 +111,12 @@ public sealed class JsToolWatcher : IAsyncDisposable
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Report(directory, e);
+                if (_secondLook)
+                {
+                    Report(directory, e);
+                }
+
+                _secondLook = true;
                 return; // An incomplete enumeration is not proof of deletion.
             }
         }
@@ -107,10 +124,12 @@ public sealed class JsToolWatcher : IAsyncDisposable
         string fingerprint = Convert.ToHexString(hash.GetHashAndReset());
         if (fingerprint == _fingerprint)
         {
+            _secondLook = false;
             return;
         }
 
         var next = new Dictionary<string, ITool>(StringComparer.Ordinal);
+        var failures = new List<(string Path, Exception Error)>();
         foreach (string path in files)
         {
             if (_stop.IsCancellationRequested)
@@ -125,17 +144,30 @@ public sealed class JsToolWatcher : IAsyncDisposable
                     throw new BadDefinitionException("tool exceeds MaxFileBytes", Path.GetFileName(path));
                 }
 
-                ITool tool = JsTools.Load(path, _options, _time);
+                ITool tool = JsTools.Load(path, _options, _time, ReadShared);
                 next[path] = tool;
             }
             catch (Exception e) when (e is BadDefinitionException or IOException or UnauthorizedAccessException)
             {
-                Report(path, e);
+                failures.Add((path, e));
                 if (_owned.TryGetValue(path, out ITool? previous))
                 {
                     next[path] = previous;
                 }
             }
+        }
+
+        if (failures.Count > 0 && !_secondLook)
+        {
+            // A save may be under way. Nothing changes until the next look, which decides.
+            _secondLook = true;
+            return;
+        }
+
+        _secondLook = false;
+        foreach ((string path, Exception error) in failures)
+        {
+            Report(path, error);
         }
 
         foreach ((string path, ITool old) in _owned)

@@ -56,10 +56,10 @@ internal sealed partial class HostEnv
             switch (_scope.CountLog(line.Length))
             {
                 case 0:
-                    _context.Log(Scrub(line));
+                    _scope.Host.Call(() => _context.Log(Scrub(line)));
                     break;
                 case 1:
-                    _context.Log("[ctx.log: the output limit for this run was reached; later lines are dropped]");
+                    _scope.Host.Call(() => _context.Log("[ctx.log: the output limit for this run was reached; later lines are dropped]"));
                     break;
             }
 
@@ -71,7 +71,7 @@ internal sealed partial class HostEnv
             string path = Str(realm, args, 0, "readFile", "path");
             Require(ToolCapability.FileRead, "readFile", "fileRead");
             using RunOp op = Enter(realm);
-            return JsValue.FromString(ReadText(realm, path));
+            return JsValue.FromString(_scope.Host.Call(() => ReadText(path)));
         });
 
         Define(realm, ctx, "writeFile", 2, (_, args) =>
@@ -80,7 +80,7 @@ internal sealed partial class HostEnv
             string text = Str(realm, args, 1, "writeFile", "text");
             Require(ToolCapability.FileWrite, "writeFile", "fileWrite");
             using RunOp op = Enter(realm);
-            WriteText(realm, path, text);
+            _scope.Host.Call(() => WriteText(path, text));
             return JsValue.Undefined;
         });
 
@@ -178,6 +178,10 @@ internal sealed partial class HostEnv
         {
             return fn(thisValue, args);
         }
+        catch (HostRange e)
+        {
+            throw RangeError(realm, e.Message);
+        }
         catch (Exception e) when (e is not (JsException or JsLimitException or OperationCanceledException))
         {
             throw new JsException(realm.NewError("Error", PlainMessage(e, "ctx." + name)));
@@ -198,6 +202,9 @@ internal sealed partial class HostEnv
 
     // A message we wrote ourselves, safe to show a script: it names only what the script passed in.
     private sealed class HostMessage(string message) : Exception(message);
+
+    // A quota of the run was passed. Host work runs off the engine's thread, where no script error can be made, so it becomes a RangeError on the way back.
+    private sealed class HostRange(string message) : Exception(message);
 
     private static JsException RangeError(JsRealm realm, string message) => new(realm.NewError("RangeError", message));
 
@@ -260,7 +267,7 @@ internal sealed partial class HostEnv
         return sb.ToString();
     }
 
-    private string ReadText(JsRealm realm, string path)
+    private string ReadText(string path)
     {
         ICapabilities caps = EffectiveCapabilities;
         using FileStream stream = OpenRegular(caps, path, write: false);
@@ -273,7 +280,7 @@ internal sealed partial class HostEnv
         // A string holds two bytes a character; the file's bytes are an upper bound on its characters.
         if (_scope.ChargeHost(length * 2) is { } over)
         {
-            throw RangeError(realm, "ctx.readFile: " + over);
+            throw new HostRange("ctx.readFile: " + over);
         }
 
         byte[] bytes = new byte[(int)length];
@@ -288,7 +295,7 @@ internal sealed partial class HostEnv
         }
     }
 
-    private void WriteText(JsRealm realm, string path, string text)
+    private void WriteText(string path, string text)
     {
         byte[] bytes = new UTF8Encoding(false).GetBytes(text);
         if (bytes.Length > _options.MaxFileBytes)
@@ -298,7 +305,7 @@ internal sealed partial class HostEnv
 
         if (_scope.CountWrite(bytes.Length) is { } over)
         {
-            throw RangeError(realm, "ctx.writeFile: " + over);
+            throw new HostRange("ctx.writeFile: " + over);
         }
 
         ICapabilities caps = EffectiveCapabilities;
@@ -379,7 +386,7 @@ internal sealed partial class HostEnv
     {
         try
         {
-            return await FetchCoreAsync(url, method, headers, body);
+            return await _scope.Host.Call(() => FetchCoreAsync(url, method, headers, body));
         }
         catch (Exception e) when (e is not (JsException or JsLimitException or OperationCanceledException))
         {

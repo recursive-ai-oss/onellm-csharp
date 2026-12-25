@@ -31,14 +31,18 @@ public static class JsTools
     /// <param name="timeProvider">The clock for loading. Default: the system clock. Calls use the clock of their <see cref="ToolContext"/>.</param>
     /// <returns>The tool.</returns>
     /// <exception cref="BadDefinitionException">The file is missing, does not parse, has no <c>invoke</c>, or its description is invalid. The message names file, line and column when known.</exception>
-    public static ITool Load(string path, JsSandboxOptions? options = null, TimeProvider? timeProvider = null)
+    public static ITool Load(string path, JsSandboxOptions? options = null, TimeProvider? timeProvider = null) =>
+        Load(path, options, timeProvider, File.ReadAllBytes);
+
+    /// <summary>As above, reading the file and its description with <paramref name="read"/>.</summary>
+    internal static ITool Load(string path, JsSandboxOptions? options, TimeProvider? timeProvider, Func<string, byte[]> read)
     {
         ArgumentNullException.ThrowIfNull(path);
         string file = options?.TrustedHost == true ? Path.GetFullPath(path) : Path.GetFileName(path);
         string source;
         try
         {
-            source = new UTF8Encoding(false, true).GetString(File.ReadAllBytes(path));
+            source = new UTF8Encoding(false, true).GetString(read(path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DecoderFallbackException)
         {
@@ -64,7 +68,7 @@ public static class JsTools
         if (File.Exists(yamlPath))
         {
             describedIn = Path.GetFileName(yamlPath);
-            description = ReadYaml(yamlPath, describedIn);
+            description = ReadYaml(yamlPath, describedIn, read);
         }
 
         if (!hasInvoke)
@@ -112,11 +116,18 @@ public static class JsTools
     /// <returns>The tool.</returns>
     public static ITool RunJavaScript(JsSandboxOptions? options = null) => new RunJavaScriptTool(new JsSandbox(options));
 
-    private static JsonNode? ReadYaml(string path, string file)
+    // UTF-8, with or without a byte order mark.
+    private static string DecodeText(byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(false, true));
+        return reader.ReadToEnd();
+    }
+
+    private static JsonNode? ReadYaml(string path, string file, Func<string, byte[]> read)
     {
         try
         {
-            using YamlDocument doc = YamlDocument.Parse(File.ReadAllText(path, new UTF8Encoding(false, true)));
+            using YamlDocument doc = YamlDocument.Parse(DecodeText(read(path)));
             return JsonBridge.FromYaml(doc.Root);
         }
         catch (YamlException e)

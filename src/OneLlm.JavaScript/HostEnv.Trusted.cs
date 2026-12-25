@@ -30,7 +30,7 @@ internal sealed partial class HostEnv
             using RunOp op = Enter(realm);
             return JsMarshal.FromTask(realm, "ctx.secret", async () =>
             {
-                Secret? value = _services?.Secrets is { } scope ? await scope.GetAsync(name, _scope.RunToken) : null;
+                Secret? value = _services?.Secrets is { } scope ? await _scope.Host.Call(() => scope.GetAsync(name, _scope.RunToken)) : null;
                 if (value is null)
                 {
                     throw TypeError(realm, "ctx.secret: name is unavailable");
@@ -53,7 +53,7 @@ internal sealed partial class HostEnv
                 ? JsonNode.Parse(JsonBridge.Stringify(realm, stringify, args[1])!) as JsonObject ?? throw TypeError(realm, "ctx.callTool: expected an input object")
                 : new JsonObject();
             using RunOp op = Enter(realm);
-            return JsMarshal.FromTask(realm, "ctx.callTool", () => CallToolAsync(name, inputs, _scope.RunToken), (r, value) => JsonBridge.ToJs(r, value));
+            return JsMarshal.FromTask(realm, "ctx.callTool", () => _scope.Host.Call(() => CallToolAsync(name, inputs, _scope.RunToken)), (r, value) => JsonBridge.ToJs(r, value));
         });
 
         Define(realm, ctx, "exec", 2, (_, args) =>
@@ -77,7 +77,7 @@ internal sealed partial class HostEnv
 
             bool shell = args.Length < 2 || args[1].IsUndefined;
             using RunOp op = Enter(realm);
-            return JsMarshal.FromTask(realm, "ctx.exec", () => ExecAsync(command, arguments, shell), (r, value) => JsonBridge.ToJs(r, value));
+            return JsMarshal.FromTask(realm, "ctx.exec", () => _scope.Host.Call(() => ExecAsync(command, arguments, shell)), (r, value) => JsonBridge.ToJs(r, value));
         });
     }
 

@@ -265,6 +265,68 @@ public sealed class JsToolWatcherTests
         Assert.Same(replacement, retained);
     }
 
+    private static string? Description(ToolRegistry registry) => registry.TryGet("watched_test", out ITool tool) ? tool.Definition.Description : null;
+
+    private static string Tool(string description) => "export const tool = { name: 'watched_test', description: '" + description + "' }; export function invoke() { return 1; }";
+
+    // Saves as fast as it can while the watcher polls all the time: no save may fail because of the watcher. File.Move with overwrite is not among
+    // them: Windows refuses it onto a file that anyone has open, however it was opened.
+    [Fact]
+    public async Task A_file_can_be_saved_replaced_and_deleted_while_the_watcher_reads_it()
+    {
+        using var root = new Scratch();
+        var registry = new ToolRegistry();
+        await using var watcher = new JsToolWatcher(registry, [root.Root], pollInterval: TimeSpan.FromMilliseconds(1));
+        string path = Path.Combine(root.Root, "watched.js");
+        string filler = "\n//" + new string('x', 500_000);
+        for (int i = 0; i < 400; i++)
+        {
+            File.WriteAllText(path, Tool("v" + i) + filler);
+            string temp = Path.Combine(root.Outside, "new.tmp");
+            File.WriteAllText(temp, Tool("r" + i) + filler);
+            File.Replace(temp, path, null);
+            if (i % 10 == 0)
+            {
+                File.Delete(path);
+            }
+        }
+
+        File.WriteAllText(path, Tool("last"));
+        await Until(() => registry.TryGet("watched_test", out ITool t) && t.Definition.Description == "last");
+    }
+
+    [Fact]
+    public async Task A_half_written_file_is_not_an_error_and_a_broken_one_is_reported_once()
+    {
+        using var root = new Scratch();
+        var registry = new ToolRegistry();
+        string path = Path.Combine(root.Root, "watched.js");
+        File.WriteAllText(path, Tool("v1"));
+        // After the first scan the test polls by hand.
+        await using var watcher = new JsToolWatcher(registry, [root.Root], pollInterval: TimeSpan.FromHours(1));
+        int errors = 0;
+        watcher.Error += (_, _) => Interlocked.Increment(ref errors);
+        await Until(() => registry.TryGet("watched_test", out _));
+        await Task.Delay(100);
+
+        File.WriteAllText(path, Tool("v2")[..60]);
+        watcher.Reconcile();
+        Assert.Equal("v1", Description(registry));
+        File.WriteAllText(path, Tool("v2"));
+        watcher.Reconcile();
+        Assert.Equal("v2", Description(registry));
+        Assert.Equal(0, errors);
+
+        File.WriteAllText(path, "broken {{{");
+        for (int i = 0; i < 4; i++)
+        {
+            watcher.Reconcile();
+        }
+
+        Assert.Equal(1, errors);
+        Assert.Equal("v2", Description(registry));
+    }
+
     private static async Task Until(Func<bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

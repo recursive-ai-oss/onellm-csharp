@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
+### Security
+
+- **A short script could end the whole program.** Affected: `RecursiveAI.OneLlm.JavaScript` and the `onellm` command-line tool, 1.0.0 to 1.1.0, with default options. Two lines that make two errors each other's prototype overflowed the stack, which .NET cannot catch, so the program ended without an exception; several other scripts did the same on threads with a smaller stack. The scripts we know of that did this now end in a result or a `JsSandboxException`, and they are in the tests. That is no promise for every script: if a crash must be impossible, run scripts you do not trust in a process of their own. Update if a model or anyone else you do not trust writes the JavaScript you run: `run_javascript`, tool files, hooks or decider logic.
+- **Some scripts kept a thread busy long after their time limit.** The caller got its `Time` failure on time, but a loop of slow built-in calls went on in the background for minutes, using a CPU core and one of the `JsRunLimiter` slots. The loop we test (`Reflect.ownKeys` on a large array) now stops at the limit. One built-in call on a very large input can still pass the limit by a second or two.
+
+### Fixed
+
+- A script that nests too many calls through callbacks, getters, generators or proxies is reported as that, with `JsSandboxFailure.Script`. It was reported as `Time` with "The script ran longer than 10 seconds", although it had stopped within milliseconds.
+- `JsToolWatcher` could make an editor or another program fail to save a tool file, mostly on Windows, because it refused other writers while it read the file. Affected: 1.1.0. It now lets them write, rename, delete and replace (`File.Replace`) the file, and looks a second time, one poll later, before it reports a file it could not read or load. Windows itself still refuses a move that overwrites the file (`File.Move` with `overwrite`) at a moment when the watcher has it open; such a save can be tried again.
+
+### Changed
+
+- Your code that a script calls runs on a thread of its own, one per run, instead of on top of the script's stack: the `IToolLog` behind `ctx.log`, `ICapabilities`, and in the opt-in modes `ISecretStore` and the tools behind `ctx.callTool`. The script waits as before, so order, results and exceptions are the same. Your code can use more stack there than it could under a deeply nested script; do not rely on thread-static state shared with the script's thread. A `TimeProvider` you supply is still read on the script's thread, where the engine keeps at least 512 KiB of stack free for it on threads of 1.5 MiB and more; one that needs more can still overflow the stack.
+- Deep recursion through built-in functions can end in `RangeError: Maximum call stack size exceeded` sooner, because the engine keeps that stack free.
+- What a script costs has changed with the engine: a few more things count against `MaxAllocatedBytes`, long prototype chains and operators on long strings cost steps, and regular expressions usually cost fewer. A script that ran close to `Fuel` or `MaxAllocatedBytes` can stop at a different point. Some script error texts name the failing expression more exactly.
+
+### Dependencies
+
+- `RecursiveAI.OneEcma` 1.6.0 (was 1.1.1), which fixes both problems under Security. Its package is about 10 MB larger, because it now includes formatting data for every language; the `onellm` tool grows with it.
+- `RecursiveAI.OneAudio` 1.11.0 (was 1.9.0). Earlier versions could take very long to open a small crafted Ogg Vorbis file. OneLLM uses OneAudio only to encode speech and opens no audio files with it; the update matters if your own code does.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

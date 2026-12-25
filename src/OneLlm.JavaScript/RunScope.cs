@@ -52,6 +52,9 @@ internal sealed class RunScope : IDisposable
     /// <summary>The run's overall token: the caller's, the time limit and <see cref="Token"/>. Set by the runner before the engine starts.</summary>
     public CancellationToken RunToken { get; set; }
 
+    /// <summary>Where the application's own code runs when the script calls it, instead of on top of the script's stack.</summary>
+    public HostThread Host { get; } = new();
+
     /// <summary>Cancels the run's overall token; set by the runner.</summary>
     public Action? CancelRun { get; set; }
 
@@ -152,7 +155,11 @@ internal sealed class RunScope : IDisposable
     }
 
     /// <summary>Releases the cancellation source. Call after <see cref="Close"/>, once the engine's thread has ended; host functions never touch it once the run is closed.</summary>
-    public void Dispose() => _cts.Dispose();
+    public void Dispose()
+    {
+        _cts.Dispose();
+        Host.Dispose();
+    }
 
     /// <summary>Gives the run's slot in the limiter back. Called when the engine's thread has really ended.</summary>
     public void ReleaseLease() => _lease?.Dispose();

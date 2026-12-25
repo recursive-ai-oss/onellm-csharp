@@ -497,12 +497,14 @@ public sealed class JsSandbox
             {
                 LimitKind.Fuel => JsSandboxFailure.Fuel,
                 LimitKind.Memory => JsSandboxFailure.Memory,
+                LimitKind.NativeDepth => JsSandboxFailure.Script,
                 _ => JsSandboxFailure.Time,
             };
             string what = limit.Kind switch
             {
                 LimitKind.Fuel => $"The script used more than {Options.Fuel} steps.",
                 LimitKind.Memory => $"The script allocated more than {Options.MaxAllocatedBytes} bytes.",
+                LimitKind.NativeDepth => "The script nested too many calls through built-in functions (callbacks, getters, generators or proxies).",
                 LimitKind.Cancelled => "The script ran out of time.",
                 _ => $"The script ran longer than {Options.TimeLimit.TotalSeconds:0.###} seconds.",
             };
@@ -524,7 +526,7 @@ public sealed class JsSandbox
         LinePosition pos = report.Source.GetPosition(report.PrimarySpan.Start);
         string text = DiagnosticRenderer.Render(report, new RenderOptions { Compact = true }).TrimEnd();
         // Limits state the budget first, then the report of where the script was.
-        string message = kind is JsSandboxFailure.Script or JsSandboxFailure.Syntax ? text : $"{fallback}\n{text}";
+        string message = inner is JsLimitException ? $"{fallback}\n{text}" : text;
         return new JsSandboxException(kind, message, fileName, pos.Line, pos.Column, inner);
     }
 }
